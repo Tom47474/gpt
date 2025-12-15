@@ -1,4 +1,7 @@
+/* 全局引入 IconFont CSS */
+@import url('//at.alicdn.com/t/c/font_5089341_1x8wxp1maof.css');
 @import "tailwindcss";
+
 
 :root {
   --background: #ffffff;

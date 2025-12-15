@@ -1,14 +1,16 @@
 import type { Metadata } from 'next'
 import {
   ClerkProvider,
-  SignInButton,
-  SignUpButton,
   SignedIn,
   SignedOut,
-  UserButton,
+  UserButton
 } from '@clerk/nextjs'
+
 import { Geist, Geist_Mono } from 'next/font/google'
 import './globals.css'
+
+import Navibar from '../components/Navibar'
+import QueryClientProvider from '../components/QueryClientProvider'
 
 const geistSans = Geist({
   variable: '--font-geist-sans',
@@ -32,24 +34,28 @@ export default function RootLayout({
 }>) {
   return (
     <ClerkProvider>
-      <html lang="en">
-        <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
-          <header className="flex justify-end items-center p-4 gap-4 h-16">
-            <SignedOut>
-              <SignInButton />
-              <SignUpButton>
-                <button className="bg-[#6c47ff] text-white rounded-full font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 cursor-pointer">
-                  Sign Up
-                </button>
-              </SignUpButton>
-            </SignedOut>
+      <QueryClientProvider>
+        <html lang="en">
+          <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
             <SignedIn>
-              <UserButton />
+              <div className="flex flex-col h-screen">
+                <div className="w-full bg-white border-b border-gray-200 flex justify-end items-center px-4 py-2">
+                  <UserButton />
+                </div>
+                <div className="flex flex-row flex-1 overflow-hidden">
+                  <div className='w-1/5 bg-gray-50'>
+                    <Navibar />
+                  </div>
+                  <div className='w-4/5 overflow-auto'>{children}</div>
+                </div>
+              </div>
             </SignedIn>
-          </header>
-          {children}
-        </body>
-      </html>
+            <SignedOut>
+              <div className='h-screen w-screen'>{children}</div>
+            </SignedOut>
+          </body>
+        </html>
+      </QueryClientProvider>
     </ClerkProvider>
   )
 }
