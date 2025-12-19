@@ -53,14 +53,14 @@ export default function Home() {
   return (
     <div className="h-screen flex flex-col items-center">
       <div className="h-1/5"></div>
-      <div className="w-1/2">
+      <div className="w-3/5">
         <p className="text-bold text-2xl text-center">
           有什么可以帮您的吗
         </p>
         <div className="flex flex-col items-center justify-center mt-4 shadow-lg border-[1px] 
-          border-gray-300 h-32 rounded-lg">
+          border-gray-300 h-40 rounded-[28px]">
           <textarea
-            className="w-full rounded-lg p-3 h-30 focus:outline-none"
+            className="w-full rounded-lg p-3 h-30 focus:outline-none mt-1"
             value={input}
             onChange={(e) => setInput(e.target.value)}></textarea>
 

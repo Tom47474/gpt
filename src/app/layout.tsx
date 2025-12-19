@@ -39,9 +39,9 @@ export default function RootLayout({
           <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
             <SignedIn>
               <div className="flex flex-col h-screen">
-                <div className="w-full bg-white border-b border-gray-200 flex justify-end items-center px-4 py-2">
+                {/* <div className="w-full bg-white border-b border-gray-200 flex justify-end items-center px-4 py-2">
                   <UserButton />
-                </div>
+                </div> */}
                 <div className="flex flex-row flex-1 overflow-hidden">
                   <div className='w-1/5 bg-gray-50'>
                     <Navibar />
