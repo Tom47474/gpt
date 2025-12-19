@@ -11,7 +11,6 @@ import './globals.css'
 
 import Navibar from '../components/Navibar'
 import QueryClientProvider from '../components/QueryClientProvider'
-import Header from '@/layouts/header'
 
 const geistSans = Geist({
   variable: '--font-geist-sans',
@@ -39,18 +38,20 @@ export default function RootLayout({
         <html lang="en">
           <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
             <SignedIn>
-              <div className="flex h-screen overflow-hidden">
-                <div className='w-64 bg-white border-r border-gray-200 flex-shrink-0 overflow-y-auto'>
-                  <Navibar />
+              <div className="flex flex-col h-screen">
+                {/* <div className="w-full bg-white border-b border-gray-200 flex justify-end items-center px-4 py-2">
+                  <UserButton />
+                </div> */}
+                <div className="flex flex-row flex-1 overflow-hidden">
+                  <div className='w-1/5 bg-gray-50'>
+                    <Navibar />
+                  </div>
+                  <div className='w-4/5 overflow-auto'>{children}</div>
                 </div>
-                <div className='flex-1 flex flex-col overflow-hidden'>{children}</div>
               </div>
             </SignedIn>
             <SignedOut>
-              <div className='flex flex-col h-screen'>
-                <Header />
-                <div className='flex-1 overflow-auto'>{children}</div>
-              </div>
+              <div className='h-screen w-screen'>{children}</div>
             </SignedOut>
           </body>
         </html>
