@@ -1,17 +1,22 @@
 'use client';
 
 import { useChat } from '@ai-sdk/react';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { useParams } from 'next/navigation';
 import { DefaultChatTransport } from 'ai';
 import { SendIcon } from '@/components/Icons';
 import axios from 'axios';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { MessagesModel } from '@/db/schema';
+import { SignedIn } from '@clerk/nextjs';
 
 export default function Page() {
 
   const { chat_id } = useParams();
+  const hasSentFirstMessage = useRef<string | null>(null);
+  const [input, setInput] = useState('');
+  const queryClient = useQueryClient();
+
 
   // 判断用户是否有这个信息记录
   const { data: chat } = useQuery({
@@ -39,37 +44,55 @@ export default function Page() {
     setModel(model === 'deepseek-v3' ? 'deepseek-r1' : 'deepseek-v3')
   }
 
-  const hasSentFirstMessage = useRef(false)
+  // 提取 chatUserId 到变量，使依赖更清晰
+  const chatUserId = chat?.data?.chat?.userId;
 
-
-  const { messages, sendMessage, status, setMessages } = useChat({
-    transport: new DefaultChatTransport({
+  // 使用 useMemo 确保 chatUserId 存在时才创建 transport
+  const transport = useMemo(() => {
+    if (!chatUserId || !chat_id) return null;
+    return new DefaultChatTransport({
       api: '/api/chat',
       body: {
         model: model,
         chatId: chat_id,
-        chatUserId: chat?.data?.chat?.userId,
+        chatUserId: chatUserId,
       }
-    })
+    });
+  }, [chatUserId, model, chat_id]);
+
+  // 使用 id 参数实现延迟初始化：只有当 transport 准备好时才提供 id
+  // 当 id 从 undefined 变为实际值时，useChat 会重新初始化
+  const chatId = transport ? `chat-${chat_id}-${chatUserId}` : undefined;
+
+  const { messages, sendMessage, status, setMessages } = useChat({
+    id: chatId, // 当 transport 准备好时，id 会从 undefined 变为实际值，触发重新初始化
+    transport: transport || undefined,
   });
 
+  // 重置标志位当 chat_id 改变时, 也就是切换到其他聊天页面时
   useEffect(() => {
-    if (previousMessenges?.data && previousMessenges.data.length > 0) {
+    // 如果当前 chat_id 与之前不同，则重置 hasSentFirstMessage
+    if (hasSentFirstMessage.current !== chat_id) {
+      hasSentFirstMessage.current = null;
+    }
+  }, [chat_id])
+
+  useEffect(() => {
+    if (previousMessenges?.data && previousMessenges?.data?.length > 0) {
       const convertedMessages = previousMessenges.data.map((msg: MessagesModel, index: number) => ({
         id: `msg-${index}`,
         role: msg.role,
         parts: [{ type: 'text' as const, text: msg.content }]
       }));
       setMessages(convertedMessages);
+    } else if (previousMessenges?.data && previousMessenges.data.length === 0) {
+      setMessages([]);
     }
   }, [previousMessenges?.data, setMessages])
 
-
-  const [input, setInput] = useState('');
-
   const handleSubmit = (e?: { preventDefault?: () => void }) => {
     e?.preventDefault?.();
-    if (input.trim() && status === 'ready') {
+    if (input.trim() && status === 'ready' && transport) {
       sendMessage({ text: input });
       setInput('');
     }
@@ -83,77 +106,162 @@ export default function Page() {
     }
   }, [messages])
 
-  console.log('chat-->', chat)
-
-
+  // 监听 messages 变化，当有新消息时使 previousMessenges 查询失效
   useEffect(() => {
-    if (chat?.data?.chat?.title &&
-      chat?.data?.chat?.userId &&
+    if (messages.length > 0 && chat_id) {
+      // 使消息查询失效，强制重新获取
+      queryClient.invalidateQueries({ queryKey: ['messages', chat_id] });
+    }
+  }, [messages.length, chat_id, queryClient]);
+
+  // 自动发送第一条消息 - 确保 transport 存在
+  useEffect(() => {
+    if (
+      chat?.data?.chat?.title &&
+      chatUserId && // 使用提取的变量
       previousMessenges?.data?.length === 0 &&
       status === 'ready' &&
-      !hasSentFirstMessage.current
+      !hasSentFirstMessage.current &&
+      transport && // 确保 transport 已创建
+      messages.length === 0 // 确保当前没有消息
     ) {
-      hasSentFirstMessage.current = true;
+      hasSentFirstMessage.current = chat_id as string;
       sendMessage({
-        text: chat?.data?.chat?.title
+        text: chat.data.chat.title
       })
     }
-  }, [chat?.data?.chat?.title, chat?.data?.chat?.userId, previousMessenges, status, sendMessage])
-
+  }, [chat?.data?.chat?.title, chatUserId, previousMessenges?.data?.length, status, sendMessage, transport, chat_id, messages.length])
 
 
 
   return (
-    <div className='h-screen flex flex-col items-center' >
-      <div className='flex flex-col w-2/3 gap-8 overflow-y-auto justify-between flex-1 mb-8'>
-        <div className='h-4'></div>
-        <div className='flex flex-col gap-8 flex-1'>
+    <div className='h-full flex flex-col bg-white'>
+      {/* 顶部标题栏 - 仅在登录时显示 */}
+      <SignedIn>
+        <div className="flex-shrink-0 flex items-center justify-between px-6 py-4 border-b border-gray-200">
+          <div className="flex items-center gap-2">
+            <h1 className="text-lg font-semibold text-gray-900">GPT</h1>
+            <button className="text-gray-500 hover:text-gray-700">
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+              </svg>
+            </button>
+          </div>
+          <div className="flex items-center gap-3">
+            <button className="flex items-center gap-1.5 px-2.5 py-1 text-sm bg-purple-100 text-purple-700 rounded-lg hover:bg-purple-200 transition-colors">
+              <span>免费赠品</span>
+              <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+            <button className="w-8 h-8 flex items-center justify-center text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-full transition-colors">
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+              </svg>
+            </button>
+            <button className="w-8 h-8 flex items-center justify-center text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-full transition-colors">
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+              </svg>
+            </button>
+            <button className="w-8 h-8 flex items-center justify-center text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-full transition-colors">
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </SignedIn>
+
+      {/* 消息列表区域 - 可滚动 */}
+      <div className='flex-1 overflow-y-auto'>
+        <div className='flex flex-col gap-6 py-6 max-w-4xl mx-auto px-6'>
           {messages?.map(message => (
             <div
               key={message.id}
-              className={`rounded-lg flex flex-row ${message?.role === 'assistant' ? 'justify-start mr-18' : "justify-end ml-10"}`}
+              className={`flex flex-row gap-4 ${message?.role === 'assistant' ? 'justify-start' : "justify-end"}`}
             >
-              <p className={`inline-block p-2 rounded-lg ${message?.role === 'assistant' ? 'bg-blue-300' : 'bg-slate-100'}`}>
-                {message.parts?.map((part, index) =>
-                  part.type === 'text' ? <span key={index}>{part.text}</span> : null,
-                )}
-              </p>
+              {message?.role === 'assistant' && (
+                <div className="flex-shrink-0 w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center">
+                  <svg className="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+                  </svg>
+                </div>
+              )}
+              <div className={`flex-1 max-w-[80%] ${message?.role === 'assistant' ? '' : 'flex justify-end'}`}>
+                <div className={`inline-block px-4 py-3 rounded-2xl ${
+                  message?.role === 'assistant' 
+                    ? 'bg-gray-100 text-gray-900' 
+                    : 'bg-blue-600 text-white'
+                }`}>
+                  <div className="whitespace-pre-wrap break-words">
+                    {message.parts?.map((part, index) =>
+                      part.type === 'text' ? <span key={index}>{part.text}</span> : null,
+                    )}
+                  </div>
+                </div>
+              </div>
+              {message?.role === 'user' && (
+                <div className="flex-shrink-0 w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center">
+                  <span className="text-white text-sm font-medium">
+                    {typeof window !== 'undefined' ? (localStorage.getItem('userInitial') || 'U') : 'U'}
+                  </span>
+                </div>
+              )}
             </div>
           ))}
-        </div>
-        <div className='h-4' ref={endRef}>
+          <div ref={endRef}></div>
         </div>
       </div>
 
-      {/* 输入框 */}
-      <div className="flex flex-col items-center justify-center mb-8 shadow-lg border-[1px] border-gray-300 h-30 rounded-[28px] w-2/3">
-        <textarea
-          className="w-full rounded-lg p-3 h-28 focus:outline-none mt-1"
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          disabled={status !== 'ready'}
-          placeholder="请输入问题......"
-        >
-        </textarea>
-        <div className="flex flex-row items-center justify-between w-full h-12 mb-2">
-          <div>
-            <div className={`flex flex-row items-center justify-center rounded-lg border-[1px] px-2 py-1 ml-3 cursor-pointer
-                ${model === 'deepseek-r1' ? "border-blue-300 bg-blue-200" : "border-gray-300"}`}
-              onClick={handleChangeModel}
-            >
-              <p className="text-sm">
-                深度思考(R1)
-              </p>
+      {/* 输入框区域 */}
+      <div className="w-full max-w-3xl mx-auto px-6 mb-2">
+          <div className="flex flex-col items-center justify-center shadow-lg border border-gray-300 rounded-[28px] bg-white">
+            <div className="w-full flex items-center gap-3 px-4 py-3">
+              <button className="flex-shrink-0 text-gray-500 hover:text-gray-700">
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                </svg>
+              </button>
+              <textarea
+                className="flex-1 rounded-lg p-3 focus:outline-none resize-none bg-transparent"
+                rows={1}
+                value={input}
+                placeholder="询问任何问题"
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    handleSubmit();
+                  }
+                }}
+              />
+            </div>
+            
+            <div className="flex flex-row items-center justify-between w-full px-4 pb-3">
+              <div>
+                <div 
+                  className={`flex flex-row items-center justify-center rounded-lg border px-2 py-1 cursor-pointer transition-colors ${
+                    model === 'deepseek-r1' 
+                      ? "border-blue-300 bg-blue-200" 
+                      : "border-gray-300 hover:bg-gray-50"
+                  }`}
+                  onClick={handleChangeModel}
+                >
+                  <p className="text-sm">
+                    深度思考(R1)
+                  </p>
+                </div>
+              </div>
+              <div 
+                className="flex items-center justify-center cursor-pointer hover:opacity-80 transition-opacity"
+                onClick={handleSubmit}
+              >
+                <SendIcon size={32} />
+              </div>
             </div>
           </div>
-          <div
-            className={`flex items-center justify-center mr-4 cursor-pointer ${status !== 'ready' ? 'opacity-50 cursor-not-allowed' : ''}`}
-            onClick={handleSubmit}
-          >
-            <SendIcon size={32} />
-          </div>
         </div>
-      </div>
     </div>
   );
 }
