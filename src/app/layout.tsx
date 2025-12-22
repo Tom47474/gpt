@@ -1,11 +1,9 @@
 'use client'
 
-import type { Metadata } from 'next'
 import {
   ClerkProvider,
   SignedIn,
-  SignedOut,
-  UserButton
+  SignedOut
 } from '@clerk/nextjs'
 
 import { Geist, Geist_Mono } from 'next/font/google'
@@ -14,7 +12,7 @@ import './globals.css'
 import Navibar from '../components/Navibar'
 import QueryClientProvider from '../components/QueryClientProvider'
 import Header from '@/layouts/header'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 
 const geistSans = Geist({
   variable: '--font-geist-sans',
@@ -34,6 +32,19 @@ export default function RootLayout({
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
 
+  // 监听打开侧边栏事件
+  useEffect(() => {
+    const handleOpenSidebar = () => {
+      setSidebarOpen(true)
+      setMobileSidebarOpen(true)
+    }
+    
+    window.addEventListener('openSidebar', handleOpenSidebar)
+    return () => {
+      window.removeEventListener('openSidebar', handleOpenSidebar)
+    }
+  }, [])
+
   return (
     <ClerkProvider>
       <QueryClientProvider>
@@ -44,7 +55,7 @@ export default function RootLayout({
                 {/* 移动端遮罩层 */}
                 {mobileSidebarOpen && (
                   <div 
-                    className="fixed inset-0 bg-black bg-opacity-50 z-40 md:hidden"
+                    className="fixed inset-0 bg-white/30 backdrop-blur-sm z-40 md:hidden"
                     onClick={() => setMobileSidebarOpen(false)}
                   />
                 )}
@@ -55,8 +66,8 @@ export default function RootLayout({
                   transition-all duration-300 ease-in-out
                   /* 桌面端样式 */
                   fixed md:static inset-y-0 left-0 z-50
-                  /* 桌面端宽度 */
-                  ${sidebarOpen ? 'w-64' : 'w-16'}
+                  /* 响应式宽度：移动端使用更窄的宽度，桌面端保持原有宽度 */
+                  ${sidebarOpen ? 'w-3/5 md:w-64 max-w-xs md:max-w-none' : 'w-16'}
                   /* 移动端显示/隐藏 */
                   ${mobileSidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}
                 `}>

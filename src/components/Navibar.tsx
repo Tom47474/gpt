@@ -41,7 +41,7 @@ const Navibar = (props: Props) => {
             {/* Logo区域 - 折叠时悬停显示箭头 */}
             {isCollapsed ? (
                 <div 
-                    className="group flex items-center justify-center px-4 py-4 border-b border-gray-200 flex-shrink-0 cursor-pointer relative"
+                    className="group flex items-center justify-center px-4 py-4 flex-shrink-0 cursor-pointer relative"
                     onClick={onToggle}
                     title="展开侧边栏"
                 >
@@ -63,7 +63,7 @@ const Navibar = (props: Props) => {
                 </div>
             ) : (
                 <div className={`
-                    flex items-center gap-2 px-4 py-4 border-b border-gray-200 flex-shrink-0
+                    flex items-center gap-2 px-4 py-4 flex-shrink-0
                     justify-between
                 `}>
                     <div className='flex items-center gap-2'>
@@ -153,7 +153,7 @@ const Navibar = (props: Props) => {
             </div>
 
             {/* 项目部分 */}
-            {!isCollapsed && (
+            {/* {!isCollapsed && (
                 <div className='px-3 py-2 border-t border-gray-200 flex-shrink-0'>
                     <h3 className="px-3 py-2 text-xs font-semibold text-gray-500 uppercase">项目</h3>
                     <div className='flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-gray-100 cursor-pointer transition-colors'>
@@ -170,7 +170,7 @@ const Navibar = (props: Props) => {
                         <span className="text-sm text-gray-700">作业</span>
                     </div>
                 </div>
-            )}
+            )} */}
 
             {/* 聊天历史 - 折叠时完全隐藏 */}
             {!isCollapsed && (
