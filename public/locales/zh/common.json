@@ -1,0 +1,27 @@
+
+{
+    "title": "您今天在想什么?",
+    "placeholder": "询问任何问题",
+    "newChat": "新聊天",
+    "searchChat": "搜索聊天",
+    "image": "图片",
+    "new": "新",
+    "yourChats": "你的聊天",
+    "freeVersion": "免费版",
+    "upgrade": "升级",
+    "openMenu": "打开菜单",
+    "closeSidebar": "关闭侧边栏",
+    "collapseSidebar": "收起侧边栏",
+    "expandSidebar": "展开侧边栏",
+    "deepThinking": "深度思考(R1)",
+    "selectLanguage": "选择语言",
+    "language": "语言",
+    "about": "关于",
+    "features": "功能",
+    "learning": "学习",
+    "business": "Business",
+    "pricing": "定价",
+    "download": "下载",
+    "signIn": "登录",
+    "signUp": "免费注册"
+  }

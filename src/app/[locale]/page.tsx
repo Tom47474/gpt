@@ -1,9 +1,12 @@
 'use client'
 import { useState } from "react";
 import axios from 'axios'
-import { useRouter } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { SignedIn, useUser } from '@clerk/nextjs'
 import { SendIcon } from '@/components/Icons'
+import Header from '@/layouts/header'
+import { useTranslation } from 'react-i18next'
+import { getLocalizedPath } from '@/lib/utils'
 
 import {
   useMutation,
@@ -12,6 +15,7 @@ import {
 
 
 export default function Home() {
+  const { t } = useTranslation('common')
 
   const [input, setInput] = useState("");
   const [model, setModel] = useState("deepseek-v3")
@@ -22,6 +26,7 @@ export default function Home() {
   const queryClient = useQueryClient()
   const router = useRouter()
   const { user } = useUser()
+  const pathname = usePathname()
 
   // Mutations
   const { mutate: createChat } = useMutation({
@@ -32,8 +37,9 @@ export default function Home() {
       })
     },
     onSuccess: (res) => {
+      const chatPath = getLocalizedPath(`/chat/${res.data.id}`, pathname)
       // 跳转到聊天页面
-      router.push(`/chat/${res.data.id}`)
+      router.push(chatPath)
       // Invalidate and refetch 成功调用后要刷新缓存
       queryClient.invalidateQueries({ queryKey: ['chats'] })
     },
@@ -42,7 +48,8 @@ export default function Home() {
   const handleSubmit = () => {
     if (input.trim() === '') return;
     if (!user) {
-      router.push('/sign-in')
+      const signInPath = getLocalizedPath('/sign-in', pathname)
+      router.push(signInPath)
       return
     }
     createChat()
@@ -51,43 +58,33 @@ export default function Home() {
 
   return (
     <div className="h-full flex flex-col bg-white">
-      {/* 顶部标题栏 */}
+      {/* 使用统一的 Header 组件 - 三区域布局 */}
       <SignedIn>
-        <div className="flex-shrink-0 flex items-center justify-between px-6 py-4 border-b border-gray-200">
-          <div className="flex items-center gap-2">
-            <h1 className="text-lg font-semibold text-gray-900">GPT</h1>
-            <button className="text-gray-500 hover:text-gray-700">
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-              </svg>
-            </button>
-          </div>
-          <div className="flex items-center gap-3">
-            <button className="flex items-center gap-2 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-100 rounded-lg transition-colors">
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v13m0-13V6a2 2 0 112 2h-2zm0 0V5.5A2.5 2.5 0 109.5 8H12zm-7 4h14M5 12a2 2 0 110-4h14a2 2 0 110 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7" />
-              </svg>
-              免费赠品
-            </button>
-            <button className="w-8 h-8 flex items-center justify-center text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-full transition-colors">
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-              </svg>
-            </button>
-            <button className="w-8 h-8 flex items-center justify-center text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-full transition-colors">
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-              </svg>
-            </button>
-          </div>
-        </div>
+        <Header 
+          variant="app" 
+          showMenuButton={true}
+          rightContent={
+            <>
+              <button className="w-8 h-8 flex items-center justify-center text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-full transition-colors">
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                </svg>
+              </button>
+              <button className="w-8 h-8 flex items-center justify-center text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-full transition-colors">
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                </svg>
+              </button>
+            </>
+          }
+        />
       </SignedIn>
 
       {/* 主内容区 - 居中显示 */}
       <div className="flex-1 flex flex-col items-center justify-center px-6 pb-20">
         <h2 className="text-2xl font-medium text-gray-800 mb-8">
-          您今天在想什么?
+          {t('title')}
         </h2>
 
         {/* 输入框区域 */}
@@ -103,7 +100,7 @@ export default function Home() {
                 className="flex-1 rounded-lg p-3 focus:outline-none resize-none bg-transparent"
                 rows={1}
                 value={input}
-                placeholder="询问任何问题"
+                placeholder={t('placeholder')}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey) {
@@ -125,7 +122,7 @@ export default function Home() {
                   onClick={handleChangeModel}
                 >
                   <p className="text-sm">
-                    深度思考(R1)
+                    {t('deepThinking')}
                   </p>
                 </div>
               </div>

@@ -1,4 +1,4 @@
-import { getMessage } from '@/index';
+import { getMessage } from '@/db/index';
 import { auth } from '@clerk/nextjs/server';
 
 export async function POST(req: Request) {

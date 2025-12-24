@@ -11,8 +11,29 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  --font-sans: "PingFang SC", "PingFang TC", "PingFang HK", var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", "微软雅黑", Arial, Helvetica, sans-serif;
   --font-mono: var(--font-geist-mono);
+
+  /* 自定义字体大小 */
+  --font-size-xs: 12px;
+  --font-size-sm: 14px;
+  --font-size-md: 16px;
+  --font-size-lg: 18px;
+  --font-size-xl: 20px;
+  --font-size-2xl: 24px;
+  --font-size-3xl: 28px;
+  --font-size-4xl: 32px;
+  --font-size-5xl: 36px;
+  --font-size-6xl: 40px;
+  --font-size-7xl: 44px;
+  --font-size-8xl: 48px;
+
+  /* 自定义响应式断点 */
+  --breakpoint-sm: 375px;
+  --breakpoint-md: 520px;
+  --breakpoint-lg: 900px;
+  --breakpoint-xl: 1200px;
+  --breakpoint-2xl: 1600px;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -25,5 +46,6 @@
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  /* font-family: Arial, Helvetica, sans-serif; */
+  font-family: var(--font-sans);
 }

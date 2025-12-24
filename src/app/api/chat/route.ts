@@ -1,7 +1,7 @@
 import { convertToModelMessages, streamText } from 'ai';
 import { createDeepSeek } from '@ai-sdk/deepseek';
 import { auth } from '@clerk/nextjs/server';
-import { createMessage } from '@/index';
+import { createMessage } from '@/db/index';
 
 
 // Allow streaming responses up to 30 seconds

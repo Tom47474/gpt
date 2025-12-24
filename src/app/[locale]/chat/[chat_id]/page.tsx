@@ -9,13 +9,21 @@ import axios from 'axios';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { MessagesModel } from '@/db/schema';
 import { SignedIn } from '@clerk/nextjs';
+import Header from '@/layouts/header';
+import { useTranslation } from 'react-i18next';
+import { GPTIcon } from '@/components/Icons';
+import { useUser } from "@clerk/nextjs";
+import Image from 'next/image'; 
 
 export default function Page() {
+
+  const { t } = useTranslation('common');
 
   const { chat_id } = useParams();
   const hasSentFirstMessage = useRef<string | null>(null);
   const [input, setInput] = useState('');
   const queryClient = useQueryClient();
+  const { user } = useUser()
 
 
   // 判断用户是否有这个信息记录
@@ -136,41 +144,42 @@ export default function Page() {
 
   return (
     <div className='h-full flex flex-col bg-white'>
-      {/* 顶部标题栏 - 仅在登录时显示 */}
+      {/* 使用统一的 Header 组件 - 三区域布局 */}
       <SignedIn>
-        <div className="flex-shrink-0 flex items-center justify-between px-6 py-4 border-b border-gray-200">
-          <div className="flex items-center gap-2">
-            <h1 className="text-lg font-semibold text-gray-900">GPT</h1>
-            <button className="text-gray-500 hover:text-gray-700">
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-              </svg>
-            </button>
-          </div>
-          <div className="flex items-center gap-3">
-            <button className="flex items-center gap-1.5 px-2.5 py-1 text-sm bg-purple-100 text-purple-700 rounded-lg hover:bg-purple-200 transition-colors">
-              <span>免费赠品</span>
-              <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
-            <button className="w-8 h-8 flex items-center justify-center text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-full transition-colors">
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
-              </svg>
-            </button>
-            <button className="w-8 h-8 flex items-center justify-center text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-full transition-colors">
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-              </svg>
-            </button>
-            <button className="w-8 h-8 flex items-center justify-center text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-full transition-colors">
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z" />
-              </svg>
-            </button>
-          </div>
-        </div>
+        <Header 
+          variant="app" 
+          showMenuButton={true}
+          sticky={true}
+          leftContent={
+            <>
+              <h1 className="hidden md:block text-lg font-semibold text-gray-900">GPT</h1>
+              <button className="hidden md:block text-gray-500 hover:text-gray-700">
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                </svg>
+              </button>
+            </>
+          }
+          rightContent={
+            <>
+              <button className="w-8 h-8 flex items-center justify-center text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-full transition-colors">
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+                </svg>
+              </button>
+              <button className="w-8 h-8 flex items-center justify-center text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-full transition-colors">
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                </svg>
+              </button>
+              <button className="w-8 h-8 flex items-center justify-center text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-full transition-colors">
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z" />
+                </svg>
+              </button>
+            </>
+          }
+        />
       </SignedIn>
 
       {/* 消息列表区域 - 可滚动 */}
@@ -182,10 +191,8 @@ export default function Page() {
               className={`flex flex-row gap-4 ${message?.role === 'assistant' ? 'justify-start' : "justify-end"}`}
             >
               {message?.role === 'assistant' && (
-                <div className="flex-shrink-0 w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center">
-                  <svg className="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
-                  </svg>
+                <div className="flex-shrink-0 w-8 h-8 flex items-center justify-center">
+                  <GPTIcon size={28} />
                 </div>
               )}
               <div className={`flex-1 max-w-[80%] ${message?.role === 'assistant' ? '' : 'flex justify-end'}`}>
@@ -202,10 +209,22 @@ export default function Page() {
                 </div>
               </div>
               {message?.role === 'user' && (
-                <div className="flex-shrink-0 w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center">
-                  <span className="text-white text-sm font-medium">
-                    {typeof window !== 'undefined' ? (localStorage.getItem('userInitial') || 'U') : 'U'}
-                  </span>
+                <div className="flex-shrink-0 w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center overflow-hidden relative">
+                  {user?.imageUrl ? (
+                    <Image
+                      src={user.imageUrl}
+                      fill
+                      alt={user.firstName || user.emailAddresses?.[0]?.emailAddress || 'User'}
+                      className="object-cover"
+                      unoptimized
+                    />
+                  ) : (
+                    <div className="w-full h-full items-center justify-center flex bg-blue-600">
+                      <span className="text-white text-xs font-medium">
+                        {user?.firstName?.[0] || user?.emailAddresses?.[0]?.emailAddress?.[0]?.toUpperCase() || 'U'}
+                      </span>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -227,7 +246,7 @@ export default function Page() {
                 className="flex-1 rounded-lg p-3 focus:outline-none resize-none bg-transparent"
                 rows={1}
                 value={input}
-                placeholder="询问任何问题"
+                placeholder={t('placeholder')}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey) {
@@ -249,7 +268,7 @@ export default function Page() {
                   onClick={handleChangeModel}
                 >
                   <p className="text-sm">
-                    深度思考(R1)
+                    {t('deepThinking')}
                   </p>
                 </div>
               </div>

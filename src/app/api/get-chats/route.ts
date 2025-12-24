@@ -1,5 +1,5 @@
 import { auth } from "@clerk/nextjs/server";
-import { getChats } from '@/index'
+import { getChats } from '@/db/index'
 
 
 
