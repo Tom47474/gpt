@@ -1,17 +1,17 @@
 'use client'
 import { useState } from "react";
 import axios from 'axios'
-import { usePathname, useRouter } from 'next/navigation'
+import { useRouter } from 'next/navigation'
 import { SignedIn, useUser } from '@clerk/nextjs'
 import { SendIcon } from '@/components/Icons'
 import Header from '@/layouts/header'
 import { useTranslation } from 'react-i18next'
-import { getLocalizedPath } from '@/lib/utils'
 
 import {
   useMutation,
   useQueryClient,
 } from '@tanstack/react-query'
+import { useLocalizedPath } from "@/hooks/useLocalizedPath";
 
 
 export default function Home() {
@@ -26,7 +26,7 @@ export default function Home() {
   const queryClient = useQueryClient()
   const router = useRouter()
   const { user } = useUser()
-  const pathname = usePathname()
+  const getLocalizedPath = useLocalizedPath()
 
   // Mutations
   const { mutate: createChat } = useMutation({
@@ -37,7 +37,7 @@ export default function Home() {
       })
     },
     onSuccess: (res) => {
-      const chatPath = getLocalizedPath(`/chat/${res.data.id}`, pathname)
+      const chatPath = getLocalizedPath(`/chat/${res.data.id}`)
       // 跳转到聊天页面
       router.push(chatPath)
       // Invalidate and refetch 成功调用后要刷新缓存
@@ -48,7 +48,7 @@ export default function Home() {
   const handleSubmit = () => {
     if (input.trim() === '') return;
     if (!user) {
-      const signInPath = getLocalizedPath('/sign-in', pathname)
+      const signInPath = getLocalizedPath('/sign-in')
       router.push(signInPath)
       return
     }

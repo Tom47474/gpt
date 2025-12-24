@@ -5,8 +5,8 @@ import React, { useState, useRef, useEffect } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import Image from 'next/image'
 import { LinkItem } from '../../router'
-import { getLocaleFromPath } from '@/lib/utils'
 import { useTranslation } from 'react-i18next'
+import { useGetLocale } from '@/hooks/useGetLocale'
 
 const globalData: LinkItem[] = [
   {
@@ -27,13 +27,13 @@ const LanguageSelector: React.FC = () => {
   const [showLangMenu, setShowLangMenu] = useState(false)
   const langMenuRef = useRef<HTMLDivElement>(null)
   const { t } = useTranslation('common')
-  const currentLocale = getLocaleFromPath(pathname)
-  const currentLang = globalData.find(item => item.href === currentLocale) || globalData[1]
+  const locale = useGetLocale()
+  const currentLang = globalData.find(item => item.href === locale) || globalData[1]
 
   // 处理语言切换
   const handleLangChange = (lang: LinkItem) => {
     // 如果选择的是当前语言，不处理
-    if (lang.href === currentLocale) {
+    if (lang.href === locale) {
       setShowLangMenu(false)
       return
     }
