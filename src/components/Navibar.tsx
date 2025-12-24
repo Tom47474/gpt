@@ -8,7 +8,8 @@ import { useQuery } from "@tanstack/react-query";
 import { ChatModel } from "@/db/schema";
 import { GPTIcon } from '@/components/Icons'
 import { UserButton } from '@clerk/nextjs'
-
+import { useTranslation } from "react-i18next";
+import { getLocalizedPath } from "@/lib/utils";
 
 type Props = {
   isCollapsed?: boolean;
@@ -17,9 +18,11 @@ type Props = {
 }
 
 const Navibar = (props: Props) => {
+    const { t } = useTranslation('common')
     const { isCollapsed = false, onToggle, onClose } = props;
     const { user } = useUser()
     const router = useRouter()
+
     const { data: chats } = useQuery({
         queryKey: ['chats'],
         queryFn: async () => {
@@ -32,7 +35,8 @@ const Navibar = (props: Props) => {
     const pathName = usePathname()
 
     const handleNavigation = (path: string) => {
-        router.push(path)
+        const localizedPath = getLocalizedPath(path, pathName)
+        router.push(localizedPath)
         onClose?.() // 移动端导航后关闭侧边栏
     }
 
@@ -43,7 +47,7 @@ const Navibar = (props: Props) => {
                 <div 
                     className="group flex items-center justify-center px-4 py-4 flex-shrink-0 cursor-pointer relative"
                     onClick={onToggle}
-                    title="展开侧边栏"
+                    title={t('expandSidebar')}
                 >
                     {/* Logo 图标 - 默认显示，悬停时隐藏 */}
                     <div className="group-hover:opacity-0 group-hover:scale-0 transition-all duration-200">
@@ -75,7 +79,7 @@ const Navibar = (props: Props) => {
                         <button
                             onClick={onClose}
                             className="md:hidden p-1.5 rounded-lg hover:bg-gray-100 transition-colors"
-                            title="关闭侧边栏"
+                            title={t('closeSidebar')}
                         >
                             <svg className="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -85,7 +89,7 @@ const Navibar = (props: Props) => {
                         <button
                             onClick={onToggle}
                             className="hidden md:block p-1.5 rounded-lg hover:bg-gray-100 transition-colors"
-                            title="收起侧边栏"
+                            title={t('collapseSidebar')}
                         >
                             <svg 
                                 className="w-5 h-5 text-gray-600" 
@@ -108,13 +112,13 @@ const Navibar = (props: Props) => {
                         ${isCollapsed ? 'justify-center' : ''}
                     `}
                     onClick={() => handleNavigation('/')}
-                    title={isCollapsed ? '新聊天' : ''}
+                    title={isCollapsed ? t('newChat') : ''}
                 >
                     <svg className="w-5 h-5 text-gray-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                     </svg>
                     {!isCollapsed && (
-                        <span className="text-sm text-gray-700">新聊天</span>
+                        <span className="text-sm text-gray-700">{t('newChat')}</span>
                     )}
                 </div>
 
@@ -123,13 +127,13 @@ const Navibar = (props: Props) => {
                         flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-gray-100 cursor-pointer transition-colors
                         ${isCollapsed ? 'justify-center' : ''}
                     `}
-                    title={isCollapsed ? '搜索聊天' : ''}
+                    title={isCollapsed ? t('searchChat') : ''}
                 >
                     <svg className="w-5 h-5 text-gray-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                     </svg>
                     {!isCollapsed && (
-                        <span className="text-sm text-gray-700">搜索聊天</span>
+                        <span className="text-sm text-gray-700">{t('searchChat')}</span>
                     )}
                 </div>
 
@@ -138,44 +142,24 @@ const Navibar = (props: Props) => {
                         flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-gray-100 cursor-pointer transition-colors
                         ${isCollapsed ? 'justify-center' : ''}
                     `}
-                    title={isCollapsed ? '图片' : ''}
+                    title={isCollapsed ? t('image') : ''}
                 >
                     <svg className="w-5 h-5 text-gray-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
                     </svg>
                     {!isCollapsed && (
                         <>
-                            <span className="text-sm text-gray-700">图片</span>
-                            <span className="ml-auto text-xs bg-purple-100 text-purple-700 px-1.5 py-0.5 rounded">新</span>
+                            <span className="text-sm text-gray-700">{t('image')}</span>
+                            <span className="ml-auto text-xs bg-purple-100 text-purple-700 px-1.5 py-0.5 rounded">{t('new')}</span>
                         </>
                     )}
                 </div>
             </div>
 
-            {/* 项目部分 */}
-            {/* {!isCollapsed && (
-                <div className='px-3 py-2 border-t border-gray-200 flex-shrink-0'>
-                    <h3 className="px-3 py-2 text-xs font-semibold text-gray-500 uppercase">项目</h3>
-                    <div className='flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-gray-100 cursor-pointer transition-colors'>
-                        <svg className="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
-                        </svg>
-                        <span className="text-sm text-gray-700">新项目</span>
-                    </div>
-                    <div className='flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-gray-100 cursor-pointer transition-colors'>
-                        <svg className="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 14l9-5-9-5-9 5 9 5z" />
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z" />
-                        </svg>
-                        <span className="text-sm text-gray-700">作业</span>
-                    </div>
-                </div>
-            )} */}
-
             {/* 聊天历史 - 折叠时完全隐藏 */}
             {!isCollapsed && (
                 <div className='flex-1 overflow-y-auto px-3 py-2 min-h-0'>
-                    <h3 className="px-3 py-2 text-xs font-semibold text-gray-500 uppercase">你的聊天</h3>
+                    <h3 className="px-3 py-2 text-xs font-semibold text-gray-500 uppercase">{t('yourChats')}</h3>
                     <div className='flex flex-col gap-1'>
                         {chats?.data?.map((chat: ChatModel) => {
                             const isActive = pathName === `/chat/${chat.id}`;
@@ -218,10 +202,10 @@ const Navibar = (props: Props) => {
                                 <p className='text-sm font-medium text-gray-900 truncate'>
                                     {user?.firstName || user?.fullName || user?.emailAddresses?.[0]?.emailAddress?.split('@')[0] || 'User'}
                                 </p>
-                                <p className='text-xs text-gray-500'>免费版</p>
+                                <p className='text-xs text-gray-500'>{t('freeVersion')}</p>
                             </div>
                             <button className='text-xs bg-gray-200 hover:bg-gray-300 px-2 py-1 rounded text-gray-700 font-medium transition-colors'>
-                                升级
+                                {t('upgrade')}
                             </button>
                         </>
                     )}

@@ -1,6 +1,6 @@
 import { neon } from '@neondatabase/serverless';
 import { drizzle } from 'drizzle-orm/neon-http';
-import { chatsTable, messagesTable } from './db/schema';
+import { chatsTable, messagesTable } from './schema';
 import { eq, desc, and } from 'drizzle-orm';
 
 const sql = neon(process.env.DATABASE_URL!);

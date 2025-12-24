@@ -1,5 +1,5 @@
 
-import { getChat } from "@/index";
+import { getChat } from "@/db/index";
 import { auth } from "@clerk/nextjs/server";
 
 export async function POST(req: Request) {

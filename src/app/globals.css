@@ -11,7 +11,7 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  --font-sans: "PingFang SC", "PingFang TC", "PingFang HK", var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", "微软雅黑", Arial, Helvetica, sans-serif;
   --font-mono: var(--font-geist-mono);
 
   /* 自定义字体大小 */
@@ -46,5 +46,6 @@
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  /* font-family: Arial, Helvetica, sans-serif; */
+  font-family: var(--font-sans);
 }

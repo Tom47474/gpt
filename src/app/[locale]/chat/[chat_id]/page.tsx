@@ -10,13 +10,20 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { MessagesModel } from '@/db/schema';
 import { SignedIn } from '@clerk/nextjs';
 import Header from '@/layouts/header';
+import { useTranslation } from 'react-i18next';
+import { GPTIcon } from '@/components/Icons';
+import { useUser } from "@clerk/nextjs";
+import Image from 'next/image'; 
 
 export default function Page() {
+
+  const { t } = useTranslation('common');
 
   const { chat_id } = useParams();
   const hasSentFirstMessage = useRef<string | null>(null);
   const [input, setInput] = useState('');
   const queryClient = useQueryClient();
+  const { user } = useUser()
 
 
   // 判断用户是否有这个信息记录
@@ -184,10 +191,8 @@ export default function Page() {
               className={`flex flex-row gap-4 ${message?.role === 'assistant' ? 'justify-start' : "justify-end"}`}
             >
               {message?.role === 'assistant' && (
-                <div className="flex-shrink-0 w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center">
-                  <svg className="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
-                  </svg>
+                <div className="flex-shrink-0 w-8 h-8 flex items-center justify-center">
+                  <GPTIcon size={28} />
                 </div>
               )}
               <div className={`flex-1 max-w-[80%] ${message?.role === 'assistant' ? '' : 'flex justify-end'}`}>
@@ -204,10 +209,22 @@ export default function Page() {
                 </div>
               </div>
               {message?.role === 'user' && (
-                <div className="flex-shrink-0 w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center">
-                  <span className="text-white text-sm font-medium">
-                    {typeof window !== 'undefined' ? (localStorage.getItem('userInitial') || 'U') : 'U'}
-                  </span>
+                <div className="flex-shrink-0 w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center overflow-hidden relative">
+                  {user?.imageUrl ? (
+                    <Image
+                      src={user.imageUrl}
+                      fill
+                      alt={user.firstName || user.emailAddresses?.[0]?.emailAddress || 'User'}
+                      className="object-cover"
+                      unoptimized
+                    />
+                  ) : (
+                    <div className="w-full h-full items-center justify-center flex bg-blue-600">
+                      <span className="text-white text-xs font-medium">
+                        {user?.firstName?.[0] || user?.emailAddresses?.[0]?.emailAddress?.[0]?.toUpperCase() || 'U'}
+                      </span>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -229,7 +246,7 @@ export default function Page() {
                 className="flex-1 rounded-lg p-3 focus:outline-none resize-none bg-transparent"
                 rows={1}
                 value={input}
-                placeholder="询问任何问题"
+                placeholder={t('placeholder')}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey) {
@@ -251,7 +268,7 @@ export default function Page() {
                   onClick={handleChangeModel}
                 >
                   <p className="text-sm">
-                    深度思考(R1)
+                    {t('deepThinking')}
                   </p>
                 </div>
               </div>
