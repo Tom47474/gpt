@@ -6,26 +6,17 @@
  * @param currentPathname 当前路径名（如 '/en' 或 '/zh/chat/123'）
  * @returns 带语言前缀的路径
  */
-export function getLocalizedPath(path: string, currentPathname?: string) {
-    if (path.startsWith('/en/') || path.startsWith('/zh/')) {
-        return path
+export function getLocalizedPath(path: string, locale?: string) {
+
+    const normalPath = path.startsWith('/') ? path : `/${path}`
+    if (normalPath === '/en' || normalPath === '/zh' || normalPath.startsWith('/en/') || normalPath.startsWith('/zh/')) {
+        return normalPath
     }
 
-    const pathSeg = (currentPathname || '').split('/').filter(Boolean)
-    const locale = pathSeg[0] === 'en' ? 'en' : 'zh'
-
-    if (locale === 'en') {
-        return `/en${path}`
+    const detectedLocale = locale === 'en' ? 'en' : 'zh'
+    if (detectedLocale === 'en') {
+        return `/en${normalPath}`
     } else {
-        return path.startsWith('/') ? path : `/${path}`
+        return normalPath
     }
-}
-/**
- * 从路径中提取语言
- * @param pathname 
- * @returns 语言（如 'en' 或 'zh'）
- */
-export function getLocaleFromPath(pathname: string) : string {
-    const pathSeg = pathname.split('/').filter(Boolean)
-    return pathSeg[0] === 'en' ? 'en' : 'zh'
 }

@@ -9,7 +9,7 @@ import { ChatModel } from "@/db/schema";
 import { GPTIcon } from '@/components/Icons'
 import { UserButton } from '@clerk/nextjs'
 import { useTranslation } from "react-i18next";
-import { getLocalizedPath } from "@/lib/utils";
+import { useLocalizedPath } from "@/hooks/useLocalizedPath";
 
 type Props = {
   isCollapsed?: boolean;
@@ -34,8 +34,10 @@ const Navibar = (props: Props) => {
     // 选中的当前的记录高亮
     const pathName = usePathname()
 
+    const getLocalizedPath = useLocalizedPath()
+
     const handleNavigation = (path: string) => {
-        const localizedPath = getLocalizedPath(path, pathName)
+        const localizedPath = getLocalizedPath(path)
         router.push(localizedPath)
         onClose?.() // 移动端导航后关闭侧边栏
     }
