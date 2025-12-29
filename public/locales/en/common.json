@@ -23,5 +23,11 @@
     "pricing": "Pricing",
     "download": "Download",
     "signIn": "Sign In",
-    "signUp": "Free Sign Up"
+    "signUp": "Free Sign Up",
+    "searchChatRecords": "Search Chat Records",
+    "searchClose": "Close",
+    "searchPlaceholder": "Search Chat Records...",
+    "searchLoading": "Searching...",
+    "searchKeywords": "Enter search keywords",
+    "noSearchResults": "No search results found"
 }

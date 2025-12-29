@@ -18,7 +18,8 @@ const VALID_API_ROUTES = [
   '/api/create-chat',
   '/api/get-chat',
   '/api/get-chats',
-  '/api/get-messages'
+  '/api/get-messages',
+  '/api/search-chats'
 ]
 
 // 检查是否是有效的 API 路由
