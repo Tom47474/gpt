@@ -8,8 +8,7 @@
     "build:test": "NEXT_PUBLIC_ENV=test next build",
     "build:prod": "NEXT_PUBLIC_ENV=production next build",
     "start": "next start",
-    "lint": "eslint",
-    "tiny-image": "tiny-image -c deploy/tiny-image-conf.js"
+    "lint": "eslint"
   },
   "dependencies": {
     "@ai-sdk/deepseek": "^1.0.32",
@@ -26,7 +25,6 @@
     "axios": "^1.13.2",
     "dotenv": "^17.2.3",
     "drizzle-orm": "^0.45.1",
-    "fxiaoke-tiny-image": "^1.1.6",
     "i18next": "^25.7.3",
     "i18next-resources-to-backend": "^1.2.1",
     "next": "16.0.10",
