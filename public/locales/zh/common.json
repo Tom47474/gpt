@@ -23,5 +23,11 @@
     "pricing": "定价",
     "download": "下载",
     "signIn": "登录",
-    "signUp": "免费注册"
+    "signUp": "免费注册",
+    "searchChatRecords": "搜索聊天",
+    "searchClose": "关闭",
+    "searchPlaceholder": "搜索聊天记录...",
+    "searchLoading": "搜索中...",
+    "searchKeywords": "请输入搜索关键词",
+    "noSearchResults": "没有找到匹配的聊天记录"
   }

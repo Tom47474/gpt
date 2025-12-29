@@ -1,7 +1,7 @@
 import { neon } from '@neondatabase/serverless';
 import { drizzle } from 'drizzle-orm/neon-http';
-import { chatsTable, messagesTable } from './schema';
-import { eq, desc, and } from 'drizzle-orm';
+import { chatsTable, messagesTable, ChatModel } from './schema';
+import { eq, desc, and, ilike, inArray } from 'drizzle-orm';
 
 const sql = neon(process.env.DATABASE_URL!);
 const db = drizzle({ client: sql });
@@ -49,14 +49,14 @@ export const getChats = async (userId: string) => {
 
 // messages
 export const createMessage = async (chatId: number, content: string, role: string) => {
-    try{
+    try {
         const [newMessage] = await db.insert(messagesTable).values({
             chatId: chatId,
             content: content,
             role: role,
         }).returning()
         return newMessage
-    } catch(error) {
+    } catch (error) {
         console.error('Error creating message:', error)
         return null
     }
@@ -66,8 +66,90 @@ export const getMessage = async (chatId: number) => {
     try {
         const message = await db.select().from(messagesTable).where(eq(messagesTable.chatId, chatId))
         return message
-    } catch(error) {
+    } catch (error) {
         console.error('Error getting message by chatId:', error)
+        return null
+    }
+}
+
+/**
+ * 搜索聊天记录
+ * 支持在聊天标题和消息内容中搜索关键词
+ * @param userId - 用户ID，用于过滤只搜索该用户的聊天记录
+ * @param query - 搜索关键词
+ * @returns 匹配的聊天记录数组，每个记录包含匹配的消息片段预览
+ */
+export const searchChats = async (userId: string, query: string) => {
+    try {
+        const searchPattern = `%${query}%`
+        
+        // 路径1：通过聊天标题匹配
+        // 搜索标题中包含关键词的聊天记录
+        const chatsByTitle = await db.select().from(chatsTable)
+            .where(and(eq(chatsTable.userId, userId), ilike(chatsTable.title, searchPattern))).orderBy(desc(chatsTable.id))
+        
+        // 路径2：通过消息内容匹配
+        // 搜索消息内容中包含关键词的所有消息
+        const messages = await db.select({
+            id: messagesTable.id,
+            chatId: messagesTable.chatId,
+            content: messagesTable.content,
+            role: messagesTable.role,
+        }).from(messagesTable)
+            .where(ilike(messagesTable.content, searchPattern))
+
+        // 从匹配的消息中提取聊天ID列表（去重）
+        const matchingChatsIds = [...new Set(messages.map(m => m.chatId).filter(Boolean))]
+        
+        // 根据匹配的消息ID，获取对应的聊天记录
+        let chatsByContent: ChatModel[] = [];
+        if (matchingChatsIds.length > 0) {
+            chatsByContent = await db.select().from(chatsTable).where(
+                and(eq(chatsTable.userId, userId), inArray(chatsTable.id, matchingChatsIds as number[]))
+            ).orderBy(desc(chatsTable.id));
+        }
+
+        // 合并两种搜索路径的结果
+        const allChats = [...chatsByTitle, ...chatsByContent]
+        
+        // 按聊天ID去重（同一个聊天可能同时匹配标题和消息内容）
+        const uniqueChats = Array.from(
+            new Map(allChats.map(chat => [chat.id, chat])).values()
+        )
+        
+        // 为每个聊天记录添加匹配的消息片段预览
+        const results = uniqueChats.map(chat => {
+            // 找到该聊天中所有匹配关键词的消息
+            const matchingMessages = messages.filter(m => m.chatId === chat.id).map(
+                m => {
+                    const content = m.content;
+                    // 查找关键词在消息中的位置（不区分大小写）
+                    const index = content.toLowerCase().indexOf(query.toLowerCase())
+                    if (index !== -1) {
+                        // 提取关键词前后各50个字符作为预览片段
+                        const start = Math.max(0, index - 50);
+                        const end = Math.min(content.length, index + query.length + 50);
+                        const snippet = content.substring(start, end);
+                        return {
+                            snippet: (start > 0 ? '...' : '') + snippet + (end < content.length ? '...' : ''),
+                            role: m.role
+                        };
+                    }
+                    return null;
+                }
+            ).filter(Boolean);
+
+            // 返回聊天记录，并附加匹配的消息片段（只取第一个用于预览）
+            return {
+                ...chat, 
+                matchingSnippets: matchingMessages.slice(0, 1)
+            }
+        })
+
+        // 按ID降序排序（最新的在前）
+        return results.sort((a, b) => b.id - a.id);
+    } catch (error) {
+        console.error('Error searching chats:', error)
         return null
     }
 }

@@ -1,6 +1,6 @@
 'use client'
 
-import React from "react";
+import React, { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useUser } from "@clerk/nextjs";
 import axios from "axios";
@@ -10,6 +10,7 @@ import { GPTIcon } from '@/components/Icons'
 import { UserButton } from '@clerk/nextjs'
 import { useTranslation } from "react-i18next";
 import { useLocalizedPath } from "@/hooks/useLocalizedPath";
+import SearchModal from "./SearchModal";
 
 type Props = {
   isCollapsed?: boolean;
@@ -40,6 +41,29 @@ const Navibar = (props: Props) => {
         const localizedPath = getLocalizedPath(path)
         router.push(localizedPath)
         onClose?.() // 移动端导航后关闭侧边栏
+    }
+
+    const [isSearchOpen, setIsSearchOpen] = useState(false)
+    const [searchQuery, setSearchQuery] = useState('')
+
+    const { data: searchResults, isLoading: isSearchLoading } = useQuery({
+        queryKey: ['search-chats', searchQuery],
+        queryFn: async () => {
+            if (!searchQuery.trim()) return { data: []};
+            return axios.post('/api/search-chats', { query: searchQuery })
+        },
+        enabled: !!searchQuery && isSearchOpen
+    })
+
+    const handleSearchClick = () => {
+        setIsSearchOpen(true)
+        setSearchQuery('')
+    }
+
+    const handleCloseSearch = () => {
+        setIsSearchOpen(false)
+        setSearchQuery('')
+        onClose?.() // 关闭侧边栏 只是移动端
     }
 
     return (
@@ -129,6 +153,7 @@ const Navibar = (props: Props) => {
                         flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-gray-100 cursor-pointer transition-colors
                         ${isCollapsed ? 'justify-center' : ''}
                     `}
+                    onClick={handleSearchClick}
                     title={isCollapsed ? t('searchChat') : ''}
                 >
                     <svg className="w-5 h-5 text-gray-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -213,6 +238,15 @@ const Navibar = (props: Props) => {
                     )}
                 </div>
             </div>
+            {/* 搜索模态框 */}
+            <SearchModal
+                isOpen={isSearchOpen}
+                onClose={handleCloseSearch}
+                searchQuery={searchQuery}
+                onSearch={setSearchQuery}
+                searchResults={searchResults?.data || []}
+                isLoading={isSearchLoading}
+            />
         </div>
     )
 }

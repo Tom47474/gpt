@@ -1,8 +1,8 @@
 'use client';
 
 import { useChat } from '@ai-sdk/react';
-import { useState, useEffect, useRef, useMemo } from 'react';
-import { useParams } from 'next/navigation';
+import { useState, useEffect, useRef, useMemo, useLayoutEffect } from 'react';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { DefaultChatTransport } from 'ai';
 import { SendIcon } from '@/components/Icons';
 import axios from 'axios';
@@ -14,7 +14,8 @@ import { useTranslation } from 'react-i18next';
 import { GPTIcon } from '@/components/Icons';
 import { useUser } from "@clerk/nextjs";
 import Image from 'next/image'; 
-
+import { getLocalizedPath } from '@/lib/utils';
+import HighlightedText from '@/components/HighlightedText';
 export default function Page() {
 
   const { t } = useTranslation('common');
@@ -24,6 +25,12 @@ export default function Page() {
   const [input, setInput] = useState('');
   const queryClient = useQueryClient();
   const { user } = useUser()
+  const searchParams = useSearchParams()
+  const searchQuery = searchParams.get('search')
+  const router = useRouter()
+
+  const highlightMessageRef = useRef<HTMLDivElement>(null)
+  const isClearingHighlightRef = useRef(false)  // 添加标记，跟踪是否正在清除高亮
 
 
   // 判断用户是否有这个信息记录
@@ -77,6 +84,17 @@ export default function Page() {
     transport: transport || undefined,
   });
 
+  // 使用 useMemo 计算应该高亮的消息ID，避免在 useEffect 中 setState
+  const highlightMessageId = useMemo(() => {
+    if (!searchQuery || messages.length === 0) return null;
+    const matchingMessage = messages.find(message => {
+      const textPart = message.parts?.find(part => part.type === 'text');
+      const text = textPart && 'text' in textPart ? textPart.text : '';
+      return text.toLowerCase().includes(searchQuery.toLowerCase())
+    });
+    return matchingMessage?.id || null;
+  }, [searchQuery, messages])
+
   // 重置标志位当 chat_id 改变时, 也就是切换到其他聊天页面时
   useEffect(() => {
     // 如果当前 chat_id 与之前不同，则重置 hasSentFirstMessage
@@ -109,10 +127,40 @@ export default function Page() {
   // 最新的消息显示在视图最下面
   const endRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    if (endRef.current) {
+    if (endRef.current && !searchQuery && !isClearingHighlightRef.current) {
+      // 只有在没有搜索查询时才自动滚动到底部
       endRef?.current?.scrollIntoView({ behavior: 'smooth' })
     }
-  }, [messages])
+    if (isClearingHighlightRef.current) {
+      isClearingHighlightRef.current = false
+    }
+  }, [messages, searchQuery])
+
+  // 搜索聊天记录定位 - 滚动到匹配的消息
+  useLayoutEffect(() => {
+    if (highlightMessageId) {
+      // 使用 requestAnimationFrame 确保 DOM 已更新
+      requestAnimationFrame(() => {
+        setTimeout(() => {
+          if (highlightMessageRef.current) {
+            highlightMessageRef.current.scrollIntoView({
+              behavior: 'smooth',
+              block: 'center'
+            })
+          }
+        }, 100)
+      })
+    }
+  }, [highlightMessageId])
+
+  // 清除高亮
+  const handleClearHighlight = () => {
+    if (searchQuery) {
+      isClearingHighlightRef.current = true
+      const chatPath = getLocalizedPath(`/chat/${chat_id}`)
+      router.replace(chatPath)
+    }
+  }
 
   // 监听 messages 变化，当有新消息时使 previousMessenges 查询失效
   useEffect(() => {
@@ -139,8 +187,6 @@ export default function Page() {
       })
     }
   }, [chat?.data?.chat?.title, chatUserId, previousMessenges?.data?.length, status, sendMessage, transport, chat_id, messages.length])
-
-
 
   return (
     <div className='h-full flex flex-col bg-white'>
@@ -183,52 +229,67 @@ export default function Page() {
       </SignedIn>
 
       {/* 消息列表区域 - 可滚动 */}
-      <div className='flex-1 overflow-y-auto'>
+      <div className='flex-1 overflow-y-auto' onClick={handleClearHighlight}>
         <div className='flex flex-col gap-6 py-6 max-w-4xl mx-auto px-6'>
-          {messages?.map(message => (
-            <div
-              key={message.id}
-              className={`flex flex-row gap-4 ${message?.role === 'assistant' ? 'justify-start' : "justify-end"}`}
-            >
-              {message?.role === 'assistant' && (
-                <div className="flex-shrink-0 w-8 h-8 flex items-center justify-center">
-                  <GPTIcon size={28} />
-                </div>
-              )}
-              <div className={`flex-1 max-w-[80%] ${message?.role === 'assistant' ? '' : 'flex justify-end'}`}>
-                <div className={`inline-block px-4 py-3 rounded-2xl ${
-                  message?.role === 'assistant' 
-                    ? 'bg-gray-100 text-gray-900' 
-                    : 'bg-blue-600 text-white'
-                }`}>
-                  <div className="whitespace-pre-wrap break-words">
-                    {message.parts?.map((part, index) =>
-                      part.type === 'text' ? <span key={index}>{part.text}</span> : null,
-                    )}
+          {messages?.map(message => {
+            const isHighlighted = highlightMessageId === message.id;
+            return (
+              <div
+                key={message.id}
+                ref={isHighlighted ? highlightMessageRef : null}
+                className={`flex flex-row gap-4 ${message?.role === 'assistant' ? 'justify-start' : "justify-end"} ${
+                  isHighlighted ? 'bg-yellow-50 rounded-lg p-2 -m-2 transition-colors' : ''
+                }`}
+              >
+                {message?.role === 'assistant' && (
+                  <div className="flex-shrink-0 w-8 h-8 flex items-center justify-center">
+                    <GPTIcon size={28} />
+                  </div>
+                )}
+                <div className={`flex-1 max-w-[80%] ${message?.role === 'assistant' ? '' : 'flex justify-end'}`}>
+                  <div className={`inline-block px-4 py-3 rounded-2xl ${
+                    message?.role === 'assistant' 
+                      ? 'bg-gray-100 text-gray-900' 
+                      : 'bg-blue-600 text-white'
+                  }`}>
+                    <div className="whitespace-pre-wrap break-words">
+                      {message.parts?.map((part, index) =>
+                        part.type === 'text' && 'text' in part ? (
+                          <span key={index}>
+                            {searchQuery && isHighlighted 
+                              ? <HighlightedText
+                                  text={part.text}
+                                  query={searchQuery} />
+                              : ( part.text )
+                            }
+                          </span>
+                        ) : null,
+                      )}
+                    </div>
                   </div>
                 </div>
+                {message?.role === 'user' && (
+                  <div className="flex-shrink-0 w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center overflow-hidden relative">
+                    {user?.imageUrl ? (
+                      <Image
+                        src={user.imageUrl}
+                        fill
+                        alt={user.firstName || user.emailAddresses?.[0]?.emailAddress || 'User'}
+                        className="object-cover"
+                        unoptimized
+                      />
+                    ) : (
+                      <div className="w-full h-full items-center justify-center flex bg-blue-600">
+                        <span className="text-white text-xs font-medium">
+                          {user?.firstName?.[0] || user?.emailAddresses?.[0]?.emailAddress?.[0]?.toUpperCase() || 'U'}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
-              {message?.role === 'user' && (
-                <div className="flex-shrink-0 w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center overflow-hidden relative">
-                  {user?.imageUrl ? (
-                    <Image
-                      src={user.imageUrl}
-                      fill
-                      alt={user.firstName || user.emailAddresses?.[0]?.emailAddress || 'User'}
-                      className="object-cover"
-                      unoptimized
-                    />
-                  ) : (
-                    <div className="w-full h-full items-center justify-center flex bg-blue-600">
-                      <span className="text-white text-xs font-medium">
-                        {user?.firstName?.[0] || user?.emailAddresses?.[0]?.emailAddress?.[0]?.toUpperCase() || 'U'}
-                      </span>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          ))}
+            );
+          })}
           <div ref={endRef}></div>
         </div>
       </div>
