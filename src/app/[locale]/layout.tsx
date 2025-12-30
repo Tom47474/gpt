@@ -12,7 +12,7 @@ import '../globals.css'
 import Navibar from '../../components/Navibar'
 import QueryClientProvider from '../../components/QueryClientProvider'
 import Header from '@/layouts/header'
-import { useState, useEffect, use } from 'react'
+import { useState, useEffect } from 'react'
 import I18nProvider from '@/components/I18nProvider'
 
 const geistSans = Geist({
@@ -32,9 +32,27 @@ export default function LocaleLayout({
   children: React.ReactNode,
   params: Promise<{ locale: string }> | { locale: string }
 }>) {
-  const resolvedParams = typeof params === 'object' && 'then' in params 
-    ? use(params) 
-    : params
+  // 判断 params 是否是 Promise
+  const isPromise = typeof params === 'object' && params !== null && 'then' in params
+  
+  // 初始化状态：如果是 Promise，使用默认值；如果不是，直接使用
+  const [resolvedParams, setResolvedParams] = useState<{ locale: string }>(() => 
+    isPromise ? { locale: 'zh' } : (params as { locale: string })
+  )
+
+  // 只在 params 是 Promise 时处理
+  useEffect(() => {
+    if (isPromise) {
+      // 异步处理 Promise，避免同步 setState
+      (params as Promise<{ locale: string }>).then((resolved) => {
+        setResolvedParams(resolved)
+      }).catch((error) => {
+        console.error('Error resolving params:', error)
+        setResolvedParams({ locale: 'zh' })
+      })
+    }
+  }, [isPromise, params])
+
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
 
