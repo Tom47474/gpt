@@ -7,11 +7,13 @@ if [ "$ENV" = "prod" ]; then
   JD_CLOUD_USER="${JD_CLOUD_USER_PROD}"
   JD_CLOUD_PORT="${JD_CLOUD_PORT_PROD:-22}"
   JD_CLOUD_DEPLOY_PATH="${JD_CLOUD_DEPLOY_PATH_PROD}"
+  APP_PORT="${JD_CLOUD_APP_PORT_PROD:-0818}
 else
   JD_CLOUD_HOST="${JD_CLOUD_HOST_TEST}"
   JD_CLOUD_USER="${JD_CLOUD_USER_TEST}"
   JD_CLOUD_PORT="${JD_CLOUD_PORT_TEST:-22}"
   JD_CLOUD_DEPLOY_PATH="${JD_CLOUD_DEPLOY_PATH_TEST}"
+  APP_PORT="${JD_CLOUD_APP_PORT_TEST:-3000}"
 fi
 
 echo "Deploying to JD Cloud Server: $JD_CLOUD_USER@$JD_CLOUD_HOST:$JD_CLOUD_PORT"
@@ -62,10 +64,11 @@ ENVEOF
   # 重启应用（使用 PM2 或其他进程管理器）
   echo "Restarting application..."
   if command -v pm2 &> /dev/null; then
-    pm2 restart gpt-app || pm2 start npm --name "gpt-app" -- start
-  else
-    # 如果没有 PM2，使用 systemd 或其他方式
-    systemctl restart gpt-app || echo "Please restart the application manually"
+    pm2 stop gpt-app-$ENV 2>/dev/null || true
+    pm2 delete gpt-app-$ENV 2>/dev/null || true
+    cd $JD_CLOUD_DEPLOY_PATH/current
+    PORT=$APP_PORT pm2 start npm --name "gpt-app-$ENV" -- start
+    pm2 save
   fi
   
   echo "Deployment completed!"
