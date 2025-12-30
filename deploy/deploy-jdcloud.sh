@@ -34,8 +34,8 @@ echo "App port: $APP_PORT"
 # 上传部署包
 # ===============================
 echo "Uploading deployment package..."
-scp -P "$JD_CLOUD_PORT" -i ~/.ssh/id_rsa deploy.tar.gz \
-  "$JD_CLOUD_USER@$JD_CLOUD_HOST:/tmp/deploy.tar.gz"
+rsync -avz --progress -e "ssh -p $JD_CLOUD_PORT -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no" \
+  deploy.tar.gz "$JD_CLOUD_USER@$JD_CLOUD_HOST:/tmp/deploy.tar.gz"
 
 # ===============================
 # 远程执行部署
@@ -49,21 +49,21 @@ echo "===== Init Node.js environment (root + nvm) ====="
 export HOME=/root
 export NVM_DIR="/root/.nvm"
 
-if [ ! -s "$NVM_DIR/nvm.sh" ]; then
-  echo "❌ nvm not found at $NVM_DIR"
+if [ ! -s "\$NVM_DIR/nvm.sh" ]; then
+  echo "❌ nvm not found at \$NVM_DIR"
   exit 1
 fi
 
 # 加载 nvm
-. "$NVM_DIR/nvm.sh"
+. "\$NVM_DIR/nvm.sh"
 
 # 使用指定 Node 版本（不存在则安装）
 NODE_VERSION=22
-nvm use $NODE_VERSION || nvm install $NODE_VERSION
+nvm use \$NODE_VERSION || nvm install \$NODE_VERSION
 
-echo "Node path: $(which node)"
-echo "Node version: $(node -v)"
-echo "NPM version: $(npm -v)"
+echo "Node path: \$(which node)"
+echo "Node version: \$(node -v)"
+echo "NPM version: \$(npm -v)"
 
 # ===============================
 # 部署目录
@@ -74,7 +74,7 @@ cd "$JD_CLOUD_DEPLOY_PATH"
 # 备份旧版本
 if [ -d "current" ]; then
   echo "Backing up current version..."
-  mv current "backup-$(date +%Y%m%d-%H%M%S)"
+  mv current "backup-\$(date +%Y%m%d-%H%M%S)"
 fi
 
 # 解压新版本
@@ -136,5 +136,3 @@ pm2 list
 
 echo "✅ Deployment completed successfully"
 EOF
-
-echo "🎉 Deployment to JD Cloud Server completed!"
