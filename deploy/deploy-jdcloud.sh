@@ -57,12 +57,6 @@ ssh -p $JD_CLOUD_PORT -i ~/.ssh/id_rsa $JD_CLOUD_USER@$JD_CLOUD_HOST << EOF
   tar -xzf /tmp/deploy.tar.gz -C current/
   rm /tmp/deploy.tar.gz
   
-  # 安装生产依赖（如果需要）
-  cd current
-  if [ -f "package.json" ]; then
-    echo "Installing production dependencies..."
-    npm ci --production
-  fi
   
   # 设置环境变量
   echo "Setting up environment variables..."
