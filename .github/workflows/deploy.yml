@@ -177,11 +177,13 @@ jobs:
           echo "JD_CLOUD_USER=${{ secrets.JD_CLOUD_USER_PROD }}" >> $GITHUB_ENV
           echo "JD_CLOUD_PORT=${{ secrets.JD_CLOUD_PORT_PROD }}" >> $GITHUB_ENV
           echo "JD_CLOUD_DEPLOY_PATH=${{ secrets.JD_CLOUD_DEPLOY_PATH_PROD }}" >> $GITHUB_ENV
+          echo "JD_CLOUD_APP_PORT=${{ secrets.JD_CLOUD_APP_PORT_PROD }}" >> $GITHUB_ENV
         else
           echo "JD_CLOUD_HOST=${{ secrets.JD_CLOUD_HOST_TEST }}" >> $GITHUB_ENV
           echo "JD_CLOUD_USER=${{ secrets.JD_CLOUD_USER_TEST }}" >> $GITHUB_ENV
           echo "JD_CLOUD_PORT=${{ secrets.JD_CLOUD_PORT_TEST }}" >> $GITHUB_ENV
           echo "JD_CLOUD_DEPLOY_PATH=${{ secrets.JD_CLOUD_DEPLOY_PATH_TEST }}" >> $GITHUB_ENV
+          echo "JD_CLOUD_APP_PORT=${{ secrets.JD_CLOUD_APP_PORT_TEST }}" >> $GITHUB_ENV
         fi
 
     # 步骤 12: 设置 SSH 密钥
@@ -197,6 +199,19 @@ jobs:
     - name: Deploy to JD Cloud Server
       run: |
         ENV=${{ env.ENVIRONMENT }} bash deploy/deploy-jdcloud.sh
+      env:
+        # 将工作流中的环境变量传递给脚本
+        JD_CLOUD_HOST: ${{ env.JD_CLOUD_HOST }}
+        JD_CLOUD_USER: ${{ env.JD_CLOUD_USER }}
+        JD_CLOUD_PORT: ${{ env.JD_CLOUD_PORT }}
+        JD_CLOUD_DEPLOY_PATH: ${{ env.JD_CLOUD_DEPLOY_PATH }}
+        JD_CLOUD_APP_PORT: ${{ env.JD_CLOUD_APP_PORT }}
+        # 应用环境变量也需要传递
+        NEXT_PUBLIC_DEEPSEEK_API_KEY: ${{ env.NEXT_PUBLIC_DEEPSEEK_API_KEY }}
+        NEXT_PUBLIC_BASE_URL: ${{ env.NEXT_PUBLIC_BASE_URL }}
+        DATABASE_URL: ${{ env.DATABASE_URL }}
+        CLERK_SECRET_KEY: ${{ env.CLERK_SECRET_KEY }}
+        NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
 
     # # 步骤 16: 设置通知变量（用于飞书通知）
     # - name: Set Notification Variables
