@@ -10,12 +10,14 @@ if [ "$ENV" = "prod" ]; then
   JD_CLOUD_PORT="${JD_CLOUD_PORT:-22}"
   JD_CLOUD_DEPLOY_PATH="${JD_CLOUD_DEPLOY_PATH}"
   APP_PORT="${JD_CLOUD_APP_PORT:-818}"
+  NODE_ENV="production"
 else
   JD_CLOUD_HOST="${JD_CLOUD_HOST}"
   JD_CLOUD_USER="${JD_CLOUD_USER}"
   JD_CLOUD_PORT="${JD_CLOUD_PORT:-22}"
   JD_CLOUD_DEPLOY_PATH="${JD_CLOUD_DEPLOY_PATH}"
   APP_PORT="${JD_CLOUD_APP_PORT:-3000}"
+  NODE_ENV="test"
 fi
 
 # ===============================
@@ -29,6 +31,7 @@ fi
 echo "Deploying to: $JD_CLOUD_USER@$JD_CLOUD_HOST:$JD_CLOUD_PORT"
 echo "Deploy path: $JD_CLOUD_DEPLOY_PATH"
 echo "App port: $APP_PORT"
+echo "Node environment: $NODE_ENV"
 
 # ===============================
 # 上传部署包
@@ -86,10 +89,61 @@ rm -f /tmp/deploy.tar.gz
 cd current
 
 # ===============================
+# 整理 standalone 模式的目录结构
+# ===============================
+if [ -d ".next/standalone" ]; then
+  echo "Setting up standalone directory structure..."
+  
+  # 确保 .next 目录存在
+  mkdir -p .next/standalone/.next
+  
+  # 复制静态文件（如果存在且目标不存在或需要更新）
+  if [ -d ".next/static" ]; then
+    echo "Copying .next/static to standalone directory..."
+    # 如果目标已存在，先删除再复制，确保是最新的
+    if [ -d ".next/standalone/.next/static" ]; then
+      rm -rf .next/standalone/.next/static
+    fi
+    cp -r .next/static .next/standalone/.next/static
+    echo "✅ Static files copied successfully"
+  else
+    echo "⚠️  Warning: .next/static not found"
+  fi
+  
+  # 复制 public 目录
+  if [ -d "public" ]; then
+    if [ -d ".next/standalone/public" ]; then
+      rm -rf .next/standalone/public
+    fi
+    echo "Copying public directory to standalone..."
+    cp -r public .next/standalone/public
+    echo "✅ Public directory copied successfully"
+  else
+    echo "⚠️  Warning: public directory not found"
+  fi
+  
+  # 验证目录结构
+  echo "Verifying directory structure..."
+  if [ -d ".next/standalone/.next/static" ]; then
+    echo "✅ .next/standalone/.next/static exists"
+    ls -la .next/standalone/.next/static/ | head -3
+  else
+    echo "❌ .next/standalone/.next/static missing!"
+  fi
+  
+  if [ -d ".next/standalone/public" ]; then
+    echo "✅ .next/standalone/public exists"
+  else
+    echo "⚠️  .next/standalone/public missing"
+  fi
+fi
+
+# ===============================
 # 写入环境变量
 # ===============================
 echo "Setting up environment variables..."
 
+# 在 current 目录创建 .env.local（用于调试）
 cat > .env.local << ENVEOF
 NEXT_PUBLIC_DEEPSEEK_API_KEY=${NEXT_PUBLIC_DEEPSEEK_API_KEY}
 NEXT_PUBLIC_BASE_URL=${NEXT_PUBLIC_BASE_URL}
@@ -97,6 +151,18 @@ DATABASE_URL=${DATABASE_URL}
 CLERK_SECRET_KEY=${CLERK_SECRET_KEY}
 NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}
 ENVEOF
+
+# 如果使用 standalone 模式，也在 standalone 目录创建 .env.local
+if [ -d ".next/standalone" ]; then
+  echo "Creating .env.local in standalone directory..."
+  cat > .next/standalone/.env.local << ENVEOF
+NEXT_PUBLIC_DEEPSEEK_API_KEY=${NEXT_PUBLIC_DEEPSEEK_API_KEY}
+NEXT_PUBLIC_BASE_URL=${NEXT_PUBLIC_BASE_URL}
+DATABASE_URL=${DATABASE_URL}
+CLERK_SECRET_KEY=${CLERK_SECRET_KEY}
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}
+ENVEOF
+fi
 
 # ===============================
 # PM2 启动
@@ -116,17 +182,6 @@ pm2 delete "gpt-app-$ENV" 2>/dev/null || true
 if [ -d ".next/standalone" ]; then
   echo "Starting Next.js standalone build..."
   
-  # 确保 .next/static 在正确位置
-  if [ -d ".next/static" ] && [ ! -d ".next/standalone/.next" ]; then
-    mkdir -p .next/standalone/.next
-    cp -r .next/static .next/standalone/.next/static
-  fi
-  
-  # 确保 public 目录在正确位置
-  if [ -d "public" ] && [ ! -d ".next/standalone/public" ]; then
-    cp -r public .next/standalone/public
-  fi
-  
   cd .next/standalone
 
   if [ ! -f "server.js" ]; then
@@ -134,15 +189,15 @@ if [ -d ".next/standalone" ]; then
     exit 1
   fi
 
- # 创建 PM2 ecosystem 文件，直接传递环境变量
-cat > ecosystem.config.js << PM2EOF
+  # 创建 PM2 ecosystem 文件，直接传递环境变量
+  cat > ecosystem.config.js << PM2EOF
 module.exports = {
   apps: [{
     name: "gpt-app-$ENV",
     script: "server.js",
     cwd: "$JD_CLOUD_DEPLOY_PATH/current/.next/standalone",
     env: {
-      NODE_ENV: "$([ "$ENV" = "prod" ] && echo "production" || echo "test")",
+      NODE_ENV: "$NODE_ENV",
       PORT: $APP_PORT,
       HOSTNAME: "0.0.0.0",
       NEXT_PUBLIC_DEEPSEEK_API_KEY: "${NEXT_PUBLIC_DEEPSEEK_API_KEY}",
@@ -169,7 +224,7 @@ module.exports = {
     args: "start",
     cwd: "$JD_CLOUD_DEPLOY_PATH/current",
     env: {
-      NODE_ENV: "production",
+      NODE_ENV: "$NODE_ENV",
       PORT: $APP_PORT,
       HOSTNAME: "0.0.0.0",
       NEXT_PUBLIC_DEEPSEEK_API_KEY: "${NEXT_PUBLIC_DEEPSEEK_API_KEY}",
@@ -190,8 +245,16 @@ pm2 list
 
 # 显示环境变量确认（隐藏敏感信息）
 echo "Environment variables configured:"
+echo "  - NODE_ENV: $NODE_ENV"
 echo "  - NEXT_PUBLIC_DEEPSEEK_API_KEY: \${NEXT_PUBLIC_DEEPSEEK_API_KEY:+***}"
 echo "  - CLERK_SECRET_KEY: \${CLERK_SECRET_KEY:+***}"
 echo "  - DATABASE_URL: \${DATABASE_URL:+***}"
 
+# 显示 PM2 日志的最后几行以便调试
+echo "Recent PM2 logs:"
+pm2 logs "gpt-app-$ENV" --lines 10 --nostream 2>/dev/null || echo "No logs available yet"
+
 echo "✅ Deployment completed successfully"
+EOF
+
+echo "🎉 Deployment to JD Cloud Server completed!"
