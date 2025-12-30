@@ -40,7 +40,7 @@ scp -P "$JD_CLOUD_PORT" -i ~/.ssh/id_rsa deploy.tar.gz \
 # ===============================
 # 远程执行部署
 # ===============================
-ssh -p "$JD_CLOUD_PORT" -i ~/.ssh/id_rsa "$JD_CLOUD_USER@$JD_CLOUD_HOST" << 'EOF'
+ssh -p "$JD_CLOUD_PORT" -i ~/.ssh/id_rsa "$JD_CLOUD_USER@$JD_CLOUD_HOST" << EOF
 set -e
 
 echo "===== Init Node.js environment (root + nvm) ====="
