@@ -68,19 +68,43 @@ CLERK_SECRET_KEY=\${CLERK_SECRET_KEY}
 NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=\${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}
 ENVEOF
   
-  # 重启应用（使用 PM2 或其他进程管理器）
+   # 重启应用（使用 PM2 或其他进程管理器）
   echo "Restarting application..."
+  
+  # 加载环境变量（确保 Node.js 可用）
+  source ~/.bashrc 2>/dev/null || source ~/.bash_profile 2>/dev/null || true
+  export NVM_DIR="$HOME/.nvm"
+  [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
+  
   if command -v pm2 &> /dev/null; then
     pm2 stop gpt-app-\$ENV 2>/dev/null || true
     pm2 delete gpt-app-\$ENV 2>/dev/null || true
+    
     cd $JD_CLOUD_DEPLOY_PATH/current
-    PORT=$APP_PORT pm2 start npm --name "gpt-app-\$ENV" -- start
+    
+    # Standalone 模式的正确启动方式
+    if [ -d ".next/standalone" ]; then
+      echo "Starting standalone build..."
+      cd .next/standalone
+      
+      # 验证 server.js 是否存在
+      if [ ! -f "server.js" ]; then
+        echo "Error: server.js not found in .next/standalone"
+        exit 1
+      fi
+      
+      # 使用 PM2 启动，绑定所有网络接口
+      PORT=$APP_PORT HOSTNAME=0.0.0.0 pm2 start node --name "gpt-app-\$ENV" -- server.js
+    else
+      echo "Standard build, using npm start..."
+      PORT=$APP_PORT HOSTNAME=0.0.0.0 pm2 start npm --name "gpt-app-\$ENV" -- start
+    fi
+    
     pm2 save
+    pm2 list
+    echo "Application started. Check logs with: pm2 logs gpt-app-\$ENV"
   else
     echo "PM2 not found, please restart the application manually"
   fi
-  
-  echo "Deployment completed!"
-EOF
 
 echo "Deployment to JD Cloud Server completed!"
