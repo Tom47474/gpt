@@ -115,6 +115,18 @@ pm2 delete "gpt-app-$ENV" 2>/dev/null || true
 # Next.js standalone 优先
 if [ -d ".next/standalone" ]; then
   echo "Starting Next.js standalone build..."
+  
+  # 确保 .next/static 在正确位置
+  if [ -d ".next/static" ] && [ ! -d ".next/standalone/.next" ]; then
+    mkdir -p .next/standalone/.next
+    cp -r .next/static .next/standalone/.next/static
+  fi
+  
+  # 确保 public 目录在正确位置
+  if [ -d "public" ] && [ ! -d ".next/standalone/public" ]; then
+    cp -r public .next/standalone/public
+  fi
+  
   cd .next/standalone
 
   if [ ! -f "server.js" ]; then
@@ -122,17 +134,64 @@ if [ -d ".next/standalone" ]; then
     exit 1
   fi
 
-  PORT=$APP_PORT HOSTNAME=0.0.0.0 \
-    pm2 start node --name "gpt-app-$ENV" -- server.js
+ # 创建 PM2 ecosystem 文件，直接传递环境变量
+cat > ecosystem.config.js << PM2EOF
+module.exports = {
+  apps: [{
+    name: "gpt-app-$ENV",
+    script: "server.js",
+    cwd: "$JD_CLOUD_DEPLOY_PATH/current/.next/standalone",
+    env: {
+      NODE_ENV: "$([ "$ENV" = "prod" ] && echo "production" || echo "test")",
+      PORT: $APP_PORT,
+      HOSTNAME: "0.0.0.0",
+      NEXT_PUBLIC_DEEPSEEK_API_KEY: "${NEXT_PUBLIC_DEEPSEEK_API_KEY}",
+      NEXT_PUBLIC_BASE_URL: "${NEXT_PUBLIC_BASE_URL}",
+      DATABASE_URL: "${DATABASE_URL}",
+      CLERK_SECRET_KEY: "${CLERK_SECRET_KEY}",
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: "${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}"
+    }
+  }]
+}
+PM2EOF
+
+  pm2 start ecosystem.config.js
 else
   echo "Starting standard Next.js build..."
   cd "$JD_CLOUD_DEPLOY_PATH/current"
-  PORT=$APP_PORT HOSTNAME=0.0.0.0 \
-    pm2 start npm --name "gpt-app-$ENV" -- start
+  
+  # 创建 PM2 ecosystem 文件
+  cat > ecosystem.config.js << PM2EOF
+module.exports = {
+  apps: [{
+    name: "gpt-app-$ENV",
+    script: "npm",
+    args: "start",
+    cwd: "$JD_CLOUD_DEPLOY_PATH/current",
+    env: {
+      NODE_ENV: "production",
+      PORT: $APP_PORT,
+      HOSTNAME: "0.0.0.0",
+      NEXT_PUBLIC_DEEPSEEK_API_KEY: "${NEXT_PUBLIC_DEEPSEEK_API_KEY}",
+      NEXT_PUBLIC_BASE_URL: "${NEXT_PUBLIC_BASE_URL}",
+      DATABASE_URL: "${DATABASE_URL}",
+      CLERK_SECRET_KEY: "${CLERK_SECRET_KEY}",
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: "${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}"
+    }
+  }]
+}
+PM2EOF
+
+  pm2 start ecosystem.config.js
 fi
 
 pm2 save
 pm2 list
 
+# 显示环境变量确认（隐藏敏感信息）
+echo "Environment variables configured:"
+echo "  - NEXT_PUBLIC_DEEPSEEK_API_KEY: \${NEXT_PUBLIC_DEEPSEEK_API_KEY:+***}"
+echo "  - CLERK_SECRET_KEY: \${CLERK_SECRET_KEY:+***}"
+echo "  - DATABASE_URL: \${DATABASE_URL:+***}"
+
 echo "✅ Deployment completed successfully"
-EOF
