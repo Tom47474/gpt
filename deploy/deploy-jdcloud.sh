@@ -38,7 +38,7 @@ scp -P $JD_CLOUD_PORT -i ~/.ssh/id_rsa deploy.tar.gz $JD_CLOUD_USER@$JD_CLOUD_HO
 
 # 在服务器上执行部署
 echo "Executing deployment on server..."
-ssh -p $JD_CLOUD_PORT -i ~/.ssh/id_rsa $JD_CLOUD_USER@$JD_CLOUD_HOST << 'EOF'
+ssh -p $JD_CLOUD_PORT -i ~/.ssh/id_rsa $JD_CLOUD_USER@$JD_CLOUD_HOST << EOF
   set -e
   
   # 加载环境变量（确保 Node.js 和 PM2 可用）
