@@ -1,6 +1,6 @@
 'use client'
 import { useState } from "react";
-import axios from 'axios'
+import axios from '@/lib/axios'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/app/contexts/AuthContext'
 import { SendIcon } from '@/components/Icons'
