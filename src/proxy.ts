@@ -1,16 +1,28 @@
-import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server'
 import { NextResponse } from 'next/server'
+import type { NextRequest } from 'next/server'
+import { verifyToken } from '@/lib/auth'
 
-const isPublicRoute = createRouteMatcher([
-  '/',
-  '/zh',
-  '/zh(.*)',     
-  '/en',
-  '/en(.*)',     
-  '/sign-in(.*)',
-  '/sign-up(.*)',
-  '/api/chat'
-])
+// 定义公开路由（不需要认证）
+const isPublicRoute = (pathname: string): boolean => {
+  const publicRoutes = [
+    '/',
+    '/zh',
+    '/en',
+    '/sign-in',
+    '/sign-up',
+    '/api/chat',
+    '/api/auth',
+  ]
+  
+  return publicRoutes.some(route => {
+    // 支持通配符匹配，如 /sign-in(.*)
+    if (route.includes('(')) {
+      const pattern = new RegExp(route.replace(/\(\.\*\)/g, '.*'))
+      return pattern.test(pathname)
+    }
+    return pathname === route || pathname.startsWith(route + '/')
+  })
+}
 
 // 定义有效的 API 路由
 const VALID_API_ROUTES = [
@@ -19,7 +31,8 @@ const VALID_API_ROUTES = [
   '/api/get-chat',
   '/api/get-chats',
   '/api/get-messages',
-  '/api/search-chats'
+  '/api/search-chats',
+  '/api/auth', // 认证相关 API 也是有效的
 ]
 
 // 检查是否是有效的 API 路由
@@ -34,7 +47,22 @@ function isValidLocalePath(pathname: string): boolean {
   return /^\/(zh|en)(\/|$)/.test(pathname)
 }
 
-export default clerkMiddleware(async (auth, req) => {
+// 从请求中获取并验证 token
+function getAuthToken(req: NextRequest): string | null {
+  return req.cookies.get('auth-token')?.value || null
+}
+
+// 检查用户是否已认证
+function isAuthenticated(req: NextRequest): boolean {
+  const token = getAuthToken(req)
+  if (!token) {
+    return false
+  }
+  const payload = verifyToken(token)
+  return payload !== null
+}
+
+export default async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl
 
   // 1. 处理 API 路由：验证并拦截无效的 API 路径
@@ -43,9 +71,19 @@ export default clerkMiddleware(async (auth, req) => {
     if (!isValidApiRoute(pathname)) {
       return new NextResponse(null, { status: 404 })
     }
+    
     // 有效的 API 路由继续处理
-    if (!isPublicRoute(req)) {
-      await auth.protect()
+    // 检查是否需要认证（非公开路由需要认证）
+    if (!isPublicRoute(pathname)) {
+      if (!isAuthenticated(req)) {
+        return new NextResponse(
+          JSON.stringify({ error: 'Unauthorized' }),
+          {
+            status: 401,
+            headers: { 'Content-Type': 'application/json' },
+          }
+        )
+      }
     }
     return NextResponse.next()
   }
@@ -79,13 +117,20 @@ export default clerkMiddleware(async (auth, req) => {
     return NextResponse.rewrite(url)
   }
 
-  // 6. 权限检查
-  if (!isPublicRoute(req)) {
-    await auth.protect()
+  // 6. 权限检查（页面路由）
+  // 如果访问的是需要认证的页面，检查用户是否已登录
+  if (!isPublicRoute(pathname)) {
+    if (!isAuthenticated(req)) {
+      // 重定向到登录页面
+      const signInUrl = new URL('/sign-in', req.url)
+      // 保存原始 URL 以便登录后重定向
+      signInUrl.searchParams.set('redirect', pathname)
+      return NextResponse.redirect(signInUrl)
+    }
   }
 
   return NextResponse.next()
-})
+}
 
 export const config = {
   matcher: [
