@@ -1,4 +1,4 @@
-import { integer, pgTable, serial, text, varchar } from "drizzle-orm/pg-core";
+import { integer, pgTable, serial, text, varchar, timestamp } from "drizzle-orm/pg-core";
 
 export const chatsTable = pgTable("chats", {
     id: serial("id").primaryKey(),
@@ -12,6 +12,19 @@ export const messagesTable = pgTable("messages", {
     chatId: integer("chat_id").references(() => chatsTable.id),
     role: text("role").notNull(),
     content: text("content").notNull()
+})
+
+
+// 用户表
+export const usersTable = pgTable("users", {
+    id: serial("id").primaryKey(),
+    email: varchar("email", { length: 255 }).notNull().unique(),
+    password: text("password").notNull(), // 存储加密后的密码
+    firstName: varchar("first_name", { length: 100 }),
+    lastName: varchar("last_name", { length: 100 }),
+    imageUrl: text("image_url"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
 })
 
 export type ChatModel = typeof chatsTable.$inferSelect

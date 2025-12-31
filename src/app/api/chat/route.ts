@@ -1,7 +1,7 @@
 import { convertToModelMessages, streamText } from 'ai';
 import { createDeepSeek } from '@ai-sdk/deepseek';
-import { auth } from '@clerk/nextjs/server';
 import { createMessage } from '@/db/index';
+import { getCurrentUser } from '@/lib/auth';
 
 
 // Allow streaming responses up to 30 seconds
@@ -17,9 +17,9 @@ export async function POST(req: Request) {
 
     const { messages, model, chatId, chatUserId } = await req.json();
 
-    const { userId } = await auth();
+    const user = await getCurrentUser();
     
-    if (!userId || userId !== chatUserId) {
+    if (!user || user.id.toString() !== chatUserId) {
         return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 });
     }
 

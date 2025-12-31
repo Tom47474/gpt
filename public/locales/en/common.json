@@ -29,5 +29,20 @@
     "searchPlaceholder": "Search Chat Records...",
     "searchLoading": "Searching...",
     "searchKeywords": "Enter search keywords",
-    "noSearchResults": "No search results found"
+    "noSearchResults": "No search results found",
+    "email": "Email",
+    "password": "Password",
+    "passwordPlaceholder": "Enter password",
+    "emailPlaceholder": "Enter email",
+    "firstName": "First Name",
+    "lastName": "Last Name",
+    "firstNamePlaceholder": "Enter first name",
+    "lastNamePlaceholder": "Enter last name",
+    "signInLoading": "Signing in...",
+    "signUpLoading": "Signing up...",
+    "noAccount": "Don't have an account?",
+    "alreadyHaveAccount": "Already have an account?",
+    "loading": "Loading...",
+    "signOut": "Sign out",
+    "manageAccount": "Manage account"
 }

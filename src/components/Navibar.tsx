@@ -2,15 +2,15 @@
 
 import React, { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { useUser } from "@clerk/nextjs";
+import { useAuth } from '@/app/contexts/AuthContext';
 import axios from "axios";
 import { useQuery } from "@tanstack/react-query";
 import { ChatModel } from "@/db/schema";
 import { GPTIcon } from '@/components/Icons'
-import { UserButton } from '@clerk/nextjs'
 import { useTranslation } from "react-i18next";
 import { useLocalizedPath } from "@/hooks/useLocalizedPath";
 import SearchModal from "./SearchModal";
+import Image from 'next/image';
 
 type Props = {
   isCollapsed?: boolean;
@@ -18,10 +18,121 @@ type Props = {
   onClose?: () => void; // 移动端关闭回调
 }
 
+// 用户菜单下拉组件
+function UserMenu({ user, onSignOut }: { user: { id: number; email: string; firstName?: string | null; lastName?: string | null; imageUrl?: string | null }; onSignOut: () => void }) {
+    const [showMenu, setShowMenu] = useState(false)
+    const { t } = useTranslation('common')
+  
+    return (
+      <div className="relative">
+        <button
+          onClick={(e) => {
+            e.stopPropagation()
+            setShowMenu(!showMenu)
+          }}
+          className="flex items-center gap-2 p-1 rounded-full hover:bg-gray-100 transition-colors"
+        >
+          {user.imageUrl ? (
+            <div className="w-8 h-8 rounded-full overflow-hidden relative">
+              <Image
+                src={user.imageUrl}
+                alt={user.firstName || user.email || 'User'}
+                fill
+                className="object-cover"
+                unoptimized
+              />
+            </div>
+          ) : (
+            <div className="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center">
+              <span className="text-white text-xs font-medium">
+                {user.firstName?.[0] || user.email?.[0]?.toUpperCase() || 'U'}
+              </span>
+            </div>
+          )}
+        </button>
+  
+        {showMenu && (
+          <>
+            {/* 遮罩层 */}
+            <div
+              className="fixed inset-0 z-[100]"
+              onClick={() => setShowMenu(false)}
+            />
+            {/* 下拉菜单 - Clerk 风格 */}
+            <div className="absolute right-0 bottom-full mb-2 w-64 bg-white rounded-lg shadow-xl border border-gray-200 z-[101] overflow-hidden">
+              {/* 用户信息部分 */}
+              <div className="px-4 py-3 flex items-center gap-3 border-b border-gray-200">
+                {user.imageUrl ? (
+                  <div className="w-10 h-10 rounded-full overflow-hidden relative flex-shrink-0">
+                    <Image
+                      src={user.imageUrl}
+                      alt={user.firstName || user.email || 'User'}
+                      fill
+                      className="object-cover"
+                      unoptimized
+                    />
+                  </div>
+                ) : (
+                  <div className="w-10 h-10 rounded-full bg-blue-600 flex items-center justify-center flex-shrink-0">
+                    <span className="text-white text-sm font-medium">
+                      {user.firstName?.[0] || user.email?.[0]?.toUpperCase() || 'U'}
+                    </span>
+                  </div>
+                )}
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-gray-900 truncate">
+                    {user.email}
+                  </p>
+                </div>
+              </div>
+  
+              {/* 菜单选项 */}
+              <div className="py-1">
+                {/* 管理账户选项 */}
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setShowMenu(false)
+                    // TODO: 实现管理账户功能
+                  }}
+                  className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+                >
+                  <svg className="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                  </svg>
+                  <span>{t('manageAccount')}</span>
+                </button>
+  
+                {/* 分隔线 */}
+                <div className="border-t border-gray-200 my-1"></div>
+  
+                {/* 退出登录选项 */}
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setShowMenu(false)
+                    onSignOut()
+                  }}
+                  className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+                >
+                  <svg className="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                  </svg>
+                  <span>{t('signOut')}</span>
+                </button>
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+    )
+  }
+
 const Navibar = (props: Props) => {
     const { t } = useTranslation('common')
     const { isCollapsed = false, onToggle, onClose } = props;
-    const { user } = useUser()
+    const { user, signOut } = useAuth()
     const router = useRouter()
 
     const { data: chats } = useQuery({
@@ -52,7 +163,7 @@ const Navibar = (props: Props) => {
             if (!searchQuery.trim()) return { data: []};
             return axios.post('/api/search-chats', { query: searchQuery })
         },
-        enabled: !!searchQuery && isSearchOpen
+        enabled: !!searchQuery && isSearchOpen && !!user?.id
     })
 
     const handleSearchClick = () => {
@@ -64,6 +175,10 @@ const Navibar = (props: Props) => {
         setIsSearchOpen(false)
         setSearchQuery('')
         onClose?.() // 关闭侧边栏 只是移动端
+    }
+
+    const handleSignOut = async () => {
+        await signOut()
     }
 
     return (
@@ -210,34 +325,38 @@ const Navibar = (props: Props) => {
             )}
 
             {/* 用户资料区域 - 固定在底部 */}
-            <div className='border-t border-gray-200 p-3 mt-auto flex-shrink-0'>
-                <div className={`
-                    flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-gray-100 transition-colors
-                    ${isCollapsed ? 'justify-center' : ''}
-                `}>
-                    <UserButton 
-                        appearance={{
-                            elements: {
-                                avatarBox: "w-8 h-8",
-                                userButtonPopoverCard: "shadow-lg",
+            {user && (
+                <div className='border-t border-gray-200 p-3 mt-auto flex-shrink-0'>
+                    <div 
+                        className={`
+                            flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-gray-100 transition-colors
+                            ${isCollapsed ? 'justify-center' : ''}
+                        `}
+                        onClick={(e) => {
+                            if (!(e.target as HTMLElement).closest('[data-user-menu]')) {
+                                e.preventDefault()
                             }
                         }}
-                    />
-                    {!isCollapsed && (
-                        <>
-                            <div className='flex-1 min-w-0'>
-                                <p className='text-sm font-medium text-gray-900 truncate'>
-                                    {user?.firstName || user?.fullName || user?.emailAddresses?.[0]?.emailAddress?.split('@')[0] || 'User'}
-                                </p>
-                                <p className='text-xs text-gray-500'>{t('freeVersion')}</p>
-                            </div>
-                            <button className='text-xs bg-gray-200 hover:bg-gray-300 px-2 py-1 rounded text-gray-700 font-medium transition-colors'>
-                                {t('upgrade')}
-                            </button>
-                        </>
-                    )}
+                    >
+                        <div data-user-menu>
+                            <UserMenu user={user} onSignOut={handleSignOut} />
+                        </div>
+                        {!isCollapsed && (
+                            <>
+                                <div className='flex-1 min-w-0'>
+                                    <p className='text-sm font-medium text-gray-900 truncate'>
+                                        {user.firstName || user.email?.split('@')[0] || 'User'}
+                                    </p>
+                                    <p className='text-xs text-gray-500'>{t('freeVersion')}</p>
+                                </div>
+                                <button className='text-xs bg-gray-200 hover:bg-gray-300 px-2 py-1 rounded text-gray-700 font-medium transition-colors'>
+                                    {t('upgrade')}
+                                </button>
+                            </>
+                        )}
+                    </div>
                 </div>
-            </div>
+            )}
             {/* 搜索模态框 */}
             <SearchModal
                 isOpen={isSearchOpen}

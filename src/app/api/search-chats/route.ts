@@ -1,9 +1,10 @@
-import { auth } from '@clerk/nextjs/server';
+
 import { searchChats } from '@/db/index';
+import { getCurrentUser } from '@/lib/auth';
 
 export async function POST(req: Request) {
-    const { userId } = await auth();
-    if (!userId) {
+    const user = await getCurrentUser();
+    if (!user) {
         return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401 });
     }
     try {
@@ -11,7 +12,7 @@ export async function POST(req: Request) {
         if (!query || typeof query !== 'string' || query.trim() === '') {
             return new Response(JSON.stringify([]), { status: 200 })
         }
-        const res = await searchChats(userId, query.trim())
+        const res = await searchChats(user.id.toString(), query.trim())
         return new Response(JSON.stringify(res), { status: 200 })
 
     } catch (error) {

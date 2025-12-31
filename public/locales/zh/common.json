@@ -29,5 +29,20 @@
     "searchPlaceholder": "搜索聊天记录...",
     "searchLoading": "搜索中...",
     "searchKeywords": "请输入搜索关键词",
-    "noSearchResults": "没有找到匹配的聊天记录"
+    "noSearchResults": "没有找到匹配的聊天记录",
+    "email": "邮箱",
+    "password": "密码",
+    "passwordPlaceholder": "请输入密码",
+    "emailPlaceholder": "请输入邮箱",
+    "firstName": "名字",
+    "lastName": "姓氏",
+    "firstNamePlaceholder": "请输入名字",
+    "lastNamePlaceholder": "请输入姓氏",
+    "signInLoading": "正在登录...",
+    "signUpLoading": "正在注册...",
+    "noAccount": "没有账号？",
+    "alreadyHaveAccount": "已经有账号？",
+    "loading": "加载中...",
+    "signOut": "退出登录",
+    "manageAccount": "管理账户"
   }
