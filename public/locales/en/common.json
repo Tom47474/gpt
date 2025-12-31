@@ -29,5 +29,6 @@
     "searchPlaceholder": "Search Chat Records...",
     "searchLoading": "Searching...",
     "searchKeywords": "Enter search keywords",
-    "noSearchResults": "No search results found"
+    "noSearchResults": "No search results found",
+    "loading": "Loading..."
 }
