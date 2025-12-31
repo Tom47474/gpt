@@ -5,7 +5,7 @@ import { useState, useEffect, useRef, useMemo, useLayoutEffect } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { DefaultChatTransport } from 'ai';
 import { SendIcon } from '@/components/Icons';
-import axios from 'axios';
+import axios from '@/lib/axios';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { MessagesModel } from '@/db/schema';
 import { useAuth } from '@/app/contexts/AuthContext';

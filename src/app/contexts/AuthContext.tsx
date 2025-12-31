@@ -1,6 +1,6 @@
 'use client';
 
-import axios from "axios";
+import axios from "@/lib/axios";
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
 // AuthContext 用于管理用户认证状态

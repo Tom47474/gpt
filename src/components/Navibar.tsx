@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from '@/app/contexts/AuthContext';
-import axios from "axios";
+import axios from "@/lib/axios";
 import { useQuery } from "@tanstack/react-query";
 import { ChatModel } from "@/db/schema";
 import { GPTIcon } from '@/components/Icons'
