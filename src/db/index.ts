@@ -1,7 +1,8 @@
 import { neon } from '@neondatabase/serverless';
 import { drizzle } from 'drizzle-orm/neon-http';
-import { chatsTable, messagesTable, ChatModel } from './schema';
+import { chatsTable, messagesTable, ChatModel, usersTable } from './schema';
 import { eq, desc, and, ilike, inArray } from 'drizzle-orm';
+import { hashPassword, verifyPassword } from '../lib/auth';
 
 const sql = neon(process.env.DATABASE_URL!);
 const db = drizzle({ client: sql });
@@ -152,4 +153,57 @@ export const searchChats = async (userId: string, query: string) => {
         console.error('Error searching chats:', error)
         return null
     }
+}
+
+
+export const createUser = async (email: string, password: string, firstName?: string, lastName?: string) => {
+    try {
+        const hashedPassword = await hashPassword(password);
+        const [newUser] = await db.insert(usersTable).values({
+            email,
+            password: hashedPassword,
+            firstName,
+            lastName,
+        }).returning();
+        return newUser;
+    } catch (error) {
+        console.error('Error creating user:', error);
+        return null;
+    }
+}
+
+export const getUserByEmail = async (email: string) => {
+    try {
+        const [user] = await db.select().from(usersTable).where(eq(usersTable.email, email)).limit(1);
+        return user || null;
+    } catch (error) {
+        console.error('Error getting user by email:', error);
+        return null;
+    }
+}
+
+export const getUserById = async (id: number) => {
+    try {
+        const [user] = await db.select().from(usersTable).where(eq(usersTable.id, id)).limit(1);
+        return user || null;
+    } catch (error) {
+        console.error('Error getting user by id:', error);
+        return null;
+    }
+}
+
+export const verifyUserPassword = async (email: string, password: string) => {
+    const user = await getUserByEmail(email);
+    if (!user) {
+        return null;
+    }
+    
+    const isValid = await verifyPassword(password, user.password);
+    if (!isValid) {
+        return null;
+    }
+    
+    // 返回用户信息（不包含密码）
+    const { password: _, ...userWithoutPassword } = user;
+    return userWithoutPassword;
 }

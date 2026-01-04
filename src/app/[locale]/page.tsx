@@ -1,11 +1,13 @@
 'use client'
 import { useState } from "react";
-import axios from 'axios'
+import axios from '@/lib/axios'
 import { useRouter } from 'next/navigation'
-import { SignedIn, useUser } from '@clerk/nextjs'
+import { useAuth } from '@/app/contexts/AuthContext'
 import { SendIcon } from '@/components/Icons'
 import Header from '@/layouts/header'
 import { useTranslation } from 'react-i18next'
+import AuthModal from '@/components/AuthModal'
+
 
 import {
   useMutation,
@@ -19,13 +21,15 @@ export default function Home() {
 
   const [input, setInput] = useState("");
   const [model, setModel] = useState("deepseek-v3")
+  const [authModalOpen, setAuthModalOpen] = useState(false)
+
   const handleChangeModel = () => {
     setModel(model === 'deepseek-v3' ? 'deepseek-r1' : 'deepseek-v3')
   }
 
   const queryClient = useQueryClient()
   const router = useRouter()
-  const { user } = useUser()
+  const { user } = useAuth()
   const getLocalizedPath = useLocalizedPath()
 
   // Mutations
@@ -48,18 +52,24 @@ export default function Home() {
   const handleSubmit = () => {
     if (input.trim() === '') return;
     if (!user) {
-      const signInPath = getLocalizedPath('/sign-in')
-      router.push(signInPath)
+      setAuthModalOpen(true)
       return
     }
     createChat()
+  }
+  const handleAuthSuccess = () => {
+    setAuthModalOpen(false)
+    // 登录成功后自动创建聊天
+    if (input.trim() !== '') {
+      createChat()
+    }
   }
 
 
   return (
     <div className="h-full flex flex-col bg-white">
       {/* 使用统一的 Header 组件 - 三区域布局 */}
-      <SignedIn>
+      {user && (
         <Header 
           variant="app" 
           showMenuButton={true}
@@ -79,7 +89,7 @@ export default function Home() {
             </>
           }
         />
-      </SignedIn>
+      )}
 
       {/* 主内容区 - 居中显示 */}
       <div className="flex-1 flex flex-col items-center justify-center px-6 pb-20">
@@ -136,6 +146,12 @@ export default function Home() {
           </div>
         </div>
       </div>
+      {/* 认证模态框 */}
+      <AuthModal
+        isOpen={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+        initialMode="sign-in"
+      />
     </div>
   );
 }

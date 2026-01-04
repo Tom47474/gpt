@@ -5,33 +5,41 @@ import { useState, useEffect, useRef, useMemo, useLayoutEffect } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { DefaultChatTransport } from 'ai';
 import { SendIcon } from '@/components/Icons';
-import axios from 'axios';
+import axios from '@/lib/axios';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { MessagesModel } from '@/db/schema';
-import { SignedIn } from '@clerk/nextjs';
+import { useAuth } from '@/app/contexts/AuthContext';
 import Header from '@/layouts/header';
 import { useTranslation } from 'react-i18next';
 import { GPTIcon } from '@/components/Icons';
-import { useUser } from "@clerk/nextjs";
 import Image from 'next/image'; 
 import { getLocalizedPath } from '@/lib/utils';
 import HighlightedText from '@/components/HighlightedText';
+
 export default function Page() {
-
   const { t } = useTranslation('common');
-
+  const { user, loading: authLoading } = useAuth();
+  const router = useRouter();
   const { chat_id } = useParams();
   const hasSentFirstMessage = useRef<string | null>(null);
   const [input, setInput] = useState('');
   const queryClient = useQueryClient();
-  const { user } = useUser()
   const searchParams = useSearchParams()
   const searchQuery = searchParams.get('search')
-  const router = useRouter()
-
   const highlightMessageRef = useRef<HTMLDivElement>(null)
   const isClearingHighlightRef = useRef(false)  // 添加标记，跟踪是否正在清除高亮
 
+  // 认证检查：如果未登录，重定向到首页并打开登录模态框
+  useEffect(() => {
+    if (!authLoading && !user) {
+      // 触发打开登录模态框的事件
+      window.dispatchEvent(new CustomEvent('openAuthModal', { 
+        detail: { mode: 'sign-in' } 
+      }));
+      // 重定向到首页
+      router.push(getLocalizedPath('/'));
+    }
+  }, [user, authLoading, router]);
 
   // 判断用户是否有这个信息记录
   const { data: chat } = useQuery({
@@ -40,7 +48,8 @@ export default function Page() {
       return await axios.post(`/api/get-chat`, {
         chatId: chat_id,
       })
-    }
+    },
+    enabled: !!user && !!chat_id // 只有用户登录且 chat_id 存在时才查询
   })
   // 获取历史信息
   const { data: previousMessenges } = useQuery({
@@ -188,10 +197,15 @@ export default function Page() {
     }
   }, [chat?.data?.chat?.title, chatUserId, previousMessenges?.data?.length, status, sendMessage, transport, chat_id, messages.length])
 
+
+  if (!user) {
+    return null; // 会立即重定向，所以返回 null
+  }
+
   return (
     <div className='h-full flex flex-col bg-white'>
       {/* 使用统一的 Header 组件 - 三区域布局 */}
-      <SignedIn>
+      {user && (
         <Header 
           variant="app" 
           showMenuButton={true}
@@ -226,7 +240,7 @@ export default function Page() {
             </>
           }
         />
-      </SignedIn>
+      )}
 
       {/* 消息列表区域 - 可滚动 */}
       <div className='flex-1 overflow-y-auto' onClick={handleClearHighlight}>
@@ -274,14 +288,14 @@ export default function Page() {
                       <Image
                         src={user.imageUrl}
                         fill
-                        alt={user.firstName || user.emailAddresses?.[0]?.emailAddress || 'User'}
+                        alt={user.firstName || user.email || 'User'}
                         className="object-cover"
                         unoptimized
                       />
                     ) : (
                       <div className="w-full h-full items-center justify-center flex bg-blue-600">
                         <span className="text-white text-xs font-medium">
-                          {user?.firstName?.[0] || user?.emailAddresses?.[0]?.emailAddress?.[0]?.toUpperCase() || 'U'}
+                          {user?.firstName?.[0] || user?.email?.[0]?.toUpperCase() || 'U'}
                         </span>
                       </div>
                     )}

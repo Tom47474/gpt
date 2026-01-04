@@ -1,10 +1,10 @@
 import { getMessage } from '@/db/index';
-import { auth } from '@clerk/nextjs/server';
+import { getCurrentUser } from '@/lib/auth';
 
 export async function POST(req: Request) {
     const { chatId, chatUserId } = await req.json();
-    const { userId } = await auth();
-    if (!userId || userId !== chatUserId) {
+    const user = await getCurrentUser();
+    if (!user || user.id.toString() !== chatUserId) {
         return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 });
     }
     const messages = await getMessage(chatId)
