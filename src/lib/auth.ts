@@ -53,9 +53,10 @@ export async function getCurrentUser(): Promise<UserPayload | null> {
 // 设置认证 cookie
 export async function setAuthCookie(token: string) {
     const cookieStore = await cookies();
+    const useSecure = process.env.USE_HTTPS === 'true';
     cookieStore.set('auth-token', token, {
         httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
+        secure: useSecure,
         sameSite: 'lax',
         maxAge: 60 * 60 * 24 * 7, // 7 days
         path: '/',
