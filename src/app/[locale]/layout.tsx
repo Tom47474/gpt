@@ -47,6 +47,13 @@ export default function LocaleLayout({
     }
   }, [])
 
+  // 关闭侧边栏的函数，会被 Navibar 的 onClose 和遮罩层使用
+  const handleCloseSidebar = () => {
+    setMobileSidebarOpen(false)
+    // 触发自定义事件，通知 Navibar 关闭 UserMenu
+    window.dispatchEvent(new CustomEvent('closeSidebar'))
+  }
+
   const locale = resolvedParams.locale || 'zh'
 
   return (
@@ -61,7 +68,7 @@ export default function LocaleLayout({
                 {mobileSidebarOpen && (
                   <div
                     className="fixed inset-0 bg-white/30 backdrop-blur-sm z-40 md:hidden"
-                    onClick={() => setMobileSidebarOpen(false)}
+                    onClick={handleCloseSidebar}
                   />
                 )}
 
@@ -79,7 +86,7 @@ export default function LocaleLayout({
                   <Navibar
                     isCollapsed={!sidebarOpen}
                     onToggle={() => setSidebarOpen(!sidebarOpen)}
-                    onClose={() => setMobileSidebarOpen(false)}
+                    onClose={handleCloseSidebar}
                   />
                 </div>
 

@@ -54,29 +54,59 @@ done
 # ===============================
 echo "Checking and syncing files..."
 
-# 定义源目录（根据实际情况调整，这里假设是项目根目录）
+# 定义源目录
 SOURCE_DIR="."
 REMOTE_DIR="$JD_CLOUD_DEPLOY_PATH/temp-sync"
 
+# 创建排除文件列表（提高性能）
+EXCLUDE_FILE=$(mktemp)
+cat > "$EXCLUDE_FILE" << 'EXCLUDEEOF'
+.git/
+node_modules/
+.next/
+.env*
+deploy.tar.gz
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+backup-*/
+drizzle/
+.github/
+deploy/
+*.map
+.cache/
+dist/
+build/
+EXCLUDEEOF
+
 # 1. 先同步图片文件（使用 --size-only 只比较大小）
 echo "Syncing image files (size-only comparison)..."
-rsync -avz --size-only --progress \
+rsync -avz --size-only \
   -e "ssh -p $JD_CLOUD_PORT -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no" \
   --include="*/" \
   $INCLUDE_IMAGES \
   --exclude="*" \
+  --exclude-from="$EXCLUDE_FILE" \
+  --info=progress2 \
   "$SOURCE_DIR/" "$JD_CLOUD_USER@$JD_CLOUD_HOST:$REMOTE_DIR/"
 
-# 2. 再同步其他文件（使用默认的内容比较）
+# 2. 再同步其他文件（使用默认的内容比较，但排除图片）
 echo "Syncing other files (content comparison)..."
-rsync -avz --progress \
+rsync -avz \
   -e "ssh -p $JD_CLOUD_PORT -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no" \
-  --exclude=".git/" \
-  --exclude="node_modules/" \
-  --exclude=".next/" \
-  --exclude=".env*" \
+  --exclude-from="$EXCLUDE_FILE" \
   $EXCLUDE_IMAGES \
+  --info=progress2 \
   "$SOURCE_DIR/" "$JD_CLOUD_USER@$JD_CLOUD_HOST:$REMOTE_DIR/"
+
+# 清理临时文件
+rm -f "$EXCLUDE_FILE"
 
 # ===============================
 # 远程执行部署
@@ -98,13 +128,15 @@ fi
 # 加载 nvm
 . "\$NVM_DIR/nvm.sh"
 
-# 使用指定 Node 版本（不存在则安装）
+# 使用指定 Node 版本（不存在则安装，但只检查一次）
 NODE_VERSION=22
-nvm use \$NODE_VERSION || nvm install \$NODE_VERSION
+if ! nvm use \$NODE_VERSION 2>/dev/null; then
+  echo "Installing Node.js \$NODE_VERSION..."
+  nvm install \$NODE_VERSION
+  nvm use \$NODE_VERSION
+fi
 
-echo "Node path: \$(which node)"
 echo "Node version: \$(node -v)"
-echo "NPM version: \$(npm -v)"
 
 # ===============================
 # 部署目录
@@ -130,20 +162,14 @@ fi
 cd current
 
 # ===============================
-# 安装依赖（如果需要）
+# 跳过安装依赖和构建（因为已经在 CI 中完成）
 # ===============================
-if [ -f "package.json" ]; then
-  echo "Installing dependencies..."
-  npm ci --production
-fi
-
-# ===============================
-# 构建项目（如果需要）
-# ===============================
-if [ -f "package.json" ] && [ -f "next.config.ts" ]; then
-  echo "Building Next.js project..."
-  npm run build
-fi
+# 如果项目已经在 CI 中构建，则不需要在服务器上再次构建
+# 如果必须安装依赖，可以使用缓存优化
+# if [ -f "package.json" ] && [ ! -d "node_modules" ]; then
+#   echo "Installing dependencies..."
+#   npm ci --production --prefer-offline --no-audit
+# fi
 
 # ===============================
 # 整理 standalone 模式的目录结构
