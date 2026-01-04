@@ -240,7 +240,7 @@ const Navibar = (props: Props) => {
 
             {/* 用户资料区域 - 固定在底部 */}
             {user && (
-                <div className='border-t border-gray-200 p-3 mt-auto flex-shrink-0'>
+                <div className='border-t border-gray-200 p-1 mt-auto flex-shrink-0'>
                     <div 
                         className={`
                             flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-gray-100 transition-colors

@@ -70,9 +70,9 @@ export default function UserMenu({ user, onSignOut, sidebarCloseTrigger }: UserM
             onClick={() => setShowMenu(false)}
           />
           {/* 下拉菜单 - Clerk 风格 */}
-          <div className="absolute bottom-10 left-0 w-48 bg-white rounded-lg shadow-xl border border-gray-200 z-[101] overflow-hidden">
+          <div className="absolute bottom-10 left-0 w-54 bg-white rounded-lg shadow-xl border border-gray-200 z-[101] overflow-hidden">
             {/* 用户信息部分 */}
-            <div className="px-4 py-3 flex items-center gap-3 border-b border-gray-200">
+            <div className="px-3 py-3 flex items-center gap-3 border-b border-gray-200">
               {user.imageUrl ? (
                 <div className="w-10 h-10 rounded-full overflow-hidden relative flex-shrink-0">
                   <Image
@@ -94,7 +94,9 @@ export default function UserMenu({ user, onSignOut, sidebarCloseTrigger }: UserM
                 <p className="text-sm font-medium text-gray-900 truncate">
                   {(user.firstName && user.lastName) ? user.firstName + ' ' + user.lastName : user.email || 'User'}
                 </p>
+                <p className="text-xs text-gray-500 truncate">{user.email}</p>
               </div>
+              
             </div>
 
             {/* 菜单选项 */}
