@@ -34,49 +34,11 @@ echo "App port: $APP_PORT"
 echo "Node environment: $NODE_ENV"
 
 # ===============================
-# 定义图片文件扩展名
+# 上传部署包
 # ===============================
-IMAGE_EXTENSIONS=("png" "svg" "jpg" "jpeg" "gif" "webp" "ico" "webmanifest")
-
-# ===============================
-# 构建 rsync 的 include/exclude 参数
-# ===============================
-INCLUDE_IMAGES=""
-EXCLUDE_IMAGES=""
-
-for ext in "${IMAGE_EXTENSIONS[@]}"; do
-  INCLUDE_IMAGES+="--include=\"*.${ext}\" --include=\"*.${ext^^}\" "
-  EXCLUDE_IMAGES+="--exclude=\"*.${ext}\" --exclude=\"*.${ext^^}\" "
-done
-
-# ===============================
-# 增量同步文件到服务器
-# ===============================
-echo "Checking and syncing files..."
-
-# 定义源目录（根据实际情况调整，这里假设是项目根目录）
-SOURCE_DIR="."
-REMOTE_DIR="$JD_CLOUD_DEPLOY_PATH/temp-sync"
-
-# 1. 先同步图片文件（使用 --size-only 只比较大小）
-echo "Syncing image files (size-only comparison)..."
-rsync -avz --size-only --progress \
-  -e "ssh -p $JD_CLOUD_PORT -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no" \
-  --include="*/" \
-  $INCLUDE_IMAGES \
-  --exclude="*" \
-  "$SOURCE_DIR/" "$JD_CLOUD_USER@$JD_CLOUD_HOST:$REMOTE_DIR/"
-
-# 2. 再同步其他文件（使用默认的内容比较）
-echo "Syncing other files (content comparison)..."
-rsync -avz --progress \
-  -e "ssh -p $JD_CLOUD_PORT -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no" \
-  --exclude=".git/" \
-  --exclude="node_modules/" \
-  --exclude=".next/" \
-  --exclude=".env*" \
-  $EXCLUDE_IMAGES \
-  "$SOURCE_DIR/" "$JD_CLOUD_USER@$JD_CLOUD_HOST:$REMOTE_DIR/"
+echo "Uploading deployment package..."
+rsync -avz --progress -e "ssh -p $JD_CLOUD_PORT -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no" \
+  deploy.tar.gz "$JD_CLOUD_USER@$JD_CLOUD_HOST:/tmp/deploy.tar.gz"
 
 # ===============================
 # 远程执行部署
@@ -118,32 +80,13 @@ if [ -d "current" ]; then
   mv current "backup-\$(date +%Y%m%d-%H%M%S)"
 fi
 
-# 移动同步的文件到 current 目录
-echo "Moving synced files to current directory..."
-mkdir -p current
-if [ -d "$REMOTE_DIR" ]; then
-  mv "$REMOTE_DIR"/* current/ 2>/dev/null || true
-  mv "$REMOTE_DIR"/.* current/ 2>/dev/null || true
-  rmdir "$REMOTE_DIR" 2>/dev/null || true
-fi
+# 解压新版本
+echo "Extracting new version..."
+mkdir current
+tar -xzf /tmp/deploy.tar.gz -C current
+rm -f /tmp/deploy.tar.gz
 
 cd current
-
-# ===============================
-# 安装依赖（如果需要）
-# ===============================
-if [ -f "package.json" ]; then
-  echo "Installing dependencies..."
-  npm ci --production
-fi
-
-# ===============================
-# 构建项目（如果需要）
-# ===============================
-if [ -f "package.json" ] && [ -f "next.config.ts" ]; then
-  echo "Building Next.js project..."
-  npm run build
-fi
 
 # ===============================
 # 整理 standalone 模式的目录结构
@@ -157,6 +100,7 @@ if [ -d ".next/standalone" ]; then
   # 复制静态文件（如果存在且目标不存在或需要更新）
   if [ -d ".next/static" ]; then
     echo "Copying .next/static to standalone directory..."
+    # 如果目标已存在，先删除再复制，确保是最新的
     if [ -d ".next/standalone/.next/static" ]; then
       rm -rf .next/standalone/.next/static
     fi
@@ -206,7 +150,6 @@ NEXT_PUBLIC_BASE_URL=${NEXT_PUBLIC_BASE_URL}
 DATABASE_URL=${DATABASE_URL}
 CLERK_SECRET_KEY=${CLERK_SECRET_KEY}
 NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}
-USE_HTTPS=false
 ENVEOF
 
 # 如果使用 standalone 模式，也在 standalone 目录创建 .env.local
@@ -218,7 +161,6 @@ NEXT_PUBLIC_BASE_URL=${NEXT_PUBLIC_BASE_URL}
 DATABASE_URL=${DATABASE_URL}
 CLERK_SECRET_KEY=${CLERK_SECRET_KEY}
 NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}
-USE_HTTPS=false
 ENVEOF
 fi
 
@@ -262,8 +204,7 @@ module.exports = {
       NEXT_PUBLIC_BASE_URL: "${NEXT_PUBLIC_BASE_URL}",
       DATABASE_URL: "${DATABASE_URL}",
       CLERK_SECRET_KEY: "${CLERK_SECRET_KEY}",
-      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: "${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}",
-      USE_HTTPS: "false"
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: "${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}"
     }
   }]
 }
@@ -290,8 +231,7 @@ module.exports = {
       NEXT_PUBLIC_BASE_URL: "${NEXT_PUBLIC_BASE_URL}",
       DATABASE_URL: "${DATABASE_URL}",
       CLERK_SECRET_KEY: "${CLERK_SECRET_KEY}",
-      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: "${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}",
-      USE_HTTPS: "false"
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: "${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}"
     }
   }]
 }
