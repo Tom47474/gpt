@@ -7,6 +7,7 @@ import { createPortal } from "react-dom"
 import Image from "next/image"
 import UpdatePwdModal from "./UpdatePwdModal"
 import axios from "@/lib/axios"
+import { useAuth } from "@/app/contexts/AuthContext"
 
 interface UserManageModalProps {
     isOpen: boolean
@@ -20,12 +21,20 @@ export default function UserManageModal({
     user
 }: UserManageModalProps) {
     const { t } = useTranslation('common')
+    const { refreshUser } = useAuth()
     const [updatePwdModalIsOpen, setUpdatePwdModalIsOpen] = useState(false)
     const [firstName, setFirstName] = useState(user.firstName || '')
     const [lastName, setLastName] = useState(user.lastName || '')
     const [imageUrl, setImageUrl] = useState(user.imageUrl || '')
     const [uploading, setUploading] = useState(false)
     const fileInputRef = useRef<HTMLInputElement>(null)
+
+    // 当 user prop 更新时，同步更新本地 state
+    useEffect(() => {
+        setImageUrl(user.imageUrl || '')
+        setFirstName(user.firstName || '')
+        setLastName(user.lastName || '')
+    }, [user])
 
 
     // 处理图像文件的选择
@@ -35,7 +44,7 @@ export default function UserManageModal({
 
         if (!file.type.startsWith('image/')) {
             alert('请选择一个图像文件')
-            returna
+            return
         }
         if (file.size > 5 * 1024 * 1024) {
             alert('图片大小不能超过 5MB')
@@ -64,9 +73,10 @@ export default function UserManageModal({
                 headers: {
                     'Content-Type': 'multipart/form-data',
                 },
-            })
+            })         
             if (res.data.imageUrl) {
                 setImageUrl(res.data.imageUrl)
+                await refreshUser()
             }
         } catch (error) {
             console.error('上传头像失败:', error)
@@ -140,11 +150,11 @@ export default function UserManageModal({
                         {/* 左侧：头像和上传区域 */}
                         <div className="flex flex-row items-start gap-3 flex-1">
                             {/* 头像占位符 */}
-                            {user.imageUrl ? (
+                            {user.imageUrl || imageUrl ? (
                                 <div className="rounded-full overflow-hidden relative"
                                     style={{ width: '52px', height: '52px', aspectRatio: '1 / 1' }}>
                                     <Image
-                                        src={user.imageUrl}
+                                        src={user.imageUrl || imageUrl}
                                         alt={user.firstName || user.email || 'User'}
                                         fill
                                         className="object-cover"

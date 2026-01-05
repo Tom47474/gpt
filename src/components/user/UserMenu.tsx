@@ -25,10 +25,6 @@ export default function UserMenu({ user, onSignOut, sidebarCloseTrigger }: UserM
   const { t } = useTranslation('common')
   const prevTriggerRef = useRef(0)
 
-  // const userWithImage = {
-  //   ...user,
-  //   imageUrl: 'https://a9.fspage.com/FSR/official-site/img/shareLogo.jpg'
-  // }
 
   // 监听侧边栏关闭，关闭菜单
   useEffect(() => {
