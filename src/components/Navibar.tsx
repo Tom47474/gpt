@@ -10,7 +10,7 @@ import { GPTIcon } from '@/components/Icons'
 import { useTranslation } from "react-i18next";
 import { useLocalizedPath } from "@/hooks/useLocalizedPath";
 import SearchModal from "./SearchModal";
-import UserMenu from "./UserMenu";
+import UserMenu from "./user/UserMenu";
 
 type Props = {
   isCollapsed?: boolean;
