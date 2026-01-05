@@ -34,79 +34,11 @@ echo "App port: $APP_PORT"
 echo "Node environment: $NODE_ENV"
 
 # ===============================
-# 定义图片文件扩展名
+# 上传部署包
 # ===============================
-IMAGE_EXTENSIONS=("png" "svg" "jpg" "jpeg" "gif" "webp" "ico" "webmanifest")
-
-# ===============================
-# 构建 rsync 的 include/exclude 参数
-# ===============================
-INCLUDE_IMAGES=""
-EXCLUDE_IMAGES=""
-
-for ext in "${IMAGE_EXTENSIONS[@]}"; do
-  INCLUDE_IMAGES+="--include=\"*.${ext}\" --include=\"*.${ext^^}\" "
-  EXCLUDE_IMAGES+="--exclude=\"*.${ext}\" --exclude=\"*.${ext^^}\" "
-done
-
-# ===============================
-# 增量同步文件到服务器
-# ===============================
-echo "Checking and syncing files..."
-
-# 定义源目录
-SOURCE_DIR="."
-REMOTE_DIR="$JD_CLOUD_DEPLOY_PATH/temp-sync"
-
-# 创建排除文件列表（提高性能）
-EXCLUDE_FILE=$(mktemp)
-cat > "$EXCLUDE_FILE" << 'EXCLUDEEOF'
-.git/
-node_modules/
-.next/
-.env*
-deploy.tar.gz
-*.log
-*.tmp
-.DS_Store
-Thumbs.db
-.vscode/
-.idea/
-*.swp
-*.swo
-*~
-backup-*/
-drizzle/
-.github/
-deploy/
-*.map
-.cache/
-dist/
-build/
-EXCLUDEEOF
-
-# 1. 先同步图片文件（使用 --size-only 只比较大小）
-echo "Syncing image files (size-only comparison)..."
-rsync -avz --size-only \
-  -e "ssh -p $JD_CLOUD_PORT -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no" \
-  --include="*/" \
-  $INCLUDE_IMAGES \
-  --exclude="*" \
-  --exclude-from="$EXCLUDE_FILE" \
-  --info=progress2 \
-  "$SOURCE_DIR/" "$JD_CLOUD_USER@$JD_CLOUD_HOST:$REMOTE_DIR/"
-
-# 2. 再同步其他文件（使用默认的内容比较，但排除图片）
-echo "Syncing other files (content comparison)..."
-rsync -avz \
-  -e "ssh -p $JD_CLOUD_PORT -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no" \
-  --exclude-from="$EXCLUDE_FILE" \
-  $EXCLUDE_IMAGES \
-  --info=progress2 \
-  "$SOURCE_DIR/" "$JD_CLOUD_USER@$JD_CLOUD_HOST:$REMOTE_DIR/"
-
-# 清理临时文件
-rm -f "$EXCLUDE_FILE"
+echo "Uploading deployment package..."
+rsync -avz --progress -e "ssh -p $JD_CLOUD_PORT -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no" \
+  deploy.tar.gz "$JD_CLOUD_USER@$JD_CLOUD_HOST:/tmp/deploy.tar.gz"
 
 # ===============================
 # 远程执行部署
@@ -128,15 +60,13 @@ fi
 # 加载 nvm
 . "\$NVM_DIR/nvm.sh"
 
-# 使用指定 Node 版本（不存在则安装，但只检查一次）
+# 使用指定 Node 版本（不存在则安装）
 NODE_VERSION=22
-if ! nvm use \$NODE_VERSION 2>/dev/null; then
-  echo "Installing Node.js \$NODE_VERSION..."
-  nvm install \$NODE_VERSION
-  nvm use \$NODE_VERSION
-fi
+nvm use \$NODE_VERSION || nvm install \$NODE_VERSION
 
+echo "Node path: \$(which node)"
 echo "Node version: \$(node -v)"
+echo "NPM version: \$(npm -v)"
 
 # ===============================
 # 部署目录
@@ -150,26 +80,13 @@ if [ -d "current" ]; then
   mv current "backup-\$(date +%Y%m%d-%H%M%S)"
 fi
 
-# 移动同步的文件到 current 目录
-echo "Moving synced files to current directory..."
-mkdir -p current
-if [ -d "$REMOTE_DIR" ]; then
-  mv "$REMOTE_DIR"/* current/ 2>/dev/null || true
-  mv "$REMOTE_DIR"/.* current/ 2>/dev/null || true
-  rmdir "$REMOTE_DIR" 2>/dev/null || true
-fi
+# 解压新版本
+echo "Extracting new version..."
+mkdir current
+tar -xzf /tmp/deploy.tar.gz -C current
+rm -f /tmp/deploy.tar.gz
 
 cd current
-
-# ===============================
-# 跳过安装依赖和构建（因为已经在 CI 中完成）
-# ===============================
-# 如果项目已经在 CI 中构建，则不需要在服务器上再次构建
-# 如果必须安装依赖，可以使用缓存优化
-# if [ -f "package.json" ] && [ ! -d "node_modules" ]; then
-#   echo "Installing dependencies..."
-#   npm ci --production --prefer-offline --no-audit
-# fi
 
 # ===============================
 # 整理 standalone 模式的目录结构
@@ -183,6 +100,7 @@ if [ -d ".next/standalone" ]; then
   # 复制静态文件（如果存在且目标不存在或需要更新）
   if [ -d ".next/static" ]; then
     echo "Copying .next/static to standalone directory..."
+    # 如果目标已存在，先删除再复制，确保是最新的
     if [ -d ".next/standalone/.next/static" ]; then
       rm -rf .next/standalone/.next/static
     fi
@@ -232,7 +150,6 @@ NEXT_PUBLIC_BASE_URL=${NEXT_PUBLIC_BASE_URL}
 DATABASE_URL=${DATABASE_URL}
 CLERK_SECRET_KEY=${CLERK_SECRET_KEY}
 NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}
-USE_HTTPS=false
 ENVEOF
 
 # 如果使用 standalone 模式，也在 standalone 目录创建 .env.local
@@ -244,7 +161,6 @@ NEXT_PUBLIC_BASE_URL=${NEXT_PUBLIC_BASE_URL}
 DATABASE_URL=${DATABASE_URL}
 CLERK_SECRET_KEY=${CLERK_SECRET_KEY}
 NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}
-USE_HTTPS=false
 ENVEOF
 fi
 
@@ -288,8 +204,7 @@ module.exports = {
       NEXT_PUBLIC_BASE_URL: "${NEXT_PUBLIC_BASE_URL}",
       DATABASE_URL: "${DATABASE_URL}",
       CLERK_SECRET_KEY: "${CLERK_SECRET_KEY}",
-      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: "${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}",
-      USE_HTTPS: "false"
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: "${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}"
     }
   }]
 }
@@ -316,8 +231,7 @@ module.exports = {
       NEXT_PUBLIC_BASE_URL: "${NEXT_PUBLIC_BASE_URL}",
       DATABASE_URL: "${DATABASE_URL}",
       CLERK_SECRET_KEY: "${CLERK_SECRET_KEY}",
-      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: "${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}",
-      USE_HTTPS: "false"
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: "${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}"
     }
   }]
 }
