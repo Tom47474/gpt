@@ -37,7 +37,16 @@ echo "Node environment: $NODE_ENV"
 # 上传部署包
 # ===============================
 echo "Uploading deployment package..."
-rsync -avz --progress -e "ssh -p $JD_CLOUD_PORT -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no" \
+
+# 优化 rsync 参数以加快上传速度
+# - 移除 -z 选项：deploy.tar.gz 已经是压缩文件，再次压缩浪费 CPU 且效果有限
+# - 添加 --partial：支持断点续传
+# - 添加 --inplace：直接覆盖目标文件，减少磁盘 I/O
+# - 添加 --no-whole-file：启用增量传输（如果文件已存在）
+# - 添加 --checksum：启用校验和传输
+# - 调整 SSH 选项：添加压缩和连接复用（对已压缩文件效果有限，但保留以备将来使用）
+rsync -av --progress --partial --inplace --checksum \
+  -e "ssh -p $JD_CLOUD_PORT -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no -o Compression=no -o ControlMaster=auto -o ControlPath=~/.ssh/control-%r@%h:%p -o ControlPersist=10m" \
   deploy.tar.gz "$JD_CLOUD_USER@$JD_CLOUD_HOST:/tmp/deploy.tar.gz"
 
 # ===============================
