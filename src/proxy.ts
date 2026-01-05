@@ -12,6 +12,7 @@ const isPublicRoute = (pathname: string): boolean => {
     '/sign-up',
     '/api/chat',
     '/api/auth',
+    '/api/upload-avatar',
   ]
   
   return publicRoutes.some(route => {
@@ -33,6 +34,7 @@ const VALID_API_ROUTES = [
   '/api/get-messages',
   '/api/search-chats',
   '/api/auth', // 认证相关 API 也是有效的
+  '/api/upload-avatar',
 ]
 
 // 检查是否是有效的 API 路由

@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from 'react'
 import Image from 'next/image'
 import { useTranslation } from 'react-i18next'
+import UserManageModal from './UserManageModal'
 
 export interface UserMenuUser {
   id: number
@@ -20,8 +21,10 @@ interface UserMenuProps {
 
 export default function UserMenu({ user, onSignOut, sidebarCloseTrigger }: UserMenuProps) {
   const [showMenu, setShowMenu] = useState(false)
+  const [showManageModal, setShowManageModal] = useState(false)
   const { t } = useTranslation('common')
   const prevTriggerRef = useRef(0)
+
 
   // 监听侧边栏关闭，关闭菜单
   useEffect(() => {
@@ -107,6 +110,7 @@ export default function UserMenu({ user, onSignOut, sidebarCloseTrigger }: UserM
                   e.stopPropagation()
                   setShowMenu(false)
                   // TODO: 实现管理账户功能
+                  setShowManageModal(true)
                 }}
                 className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors cursor-pointer"
               >
@@ -138,6 +142,13 @@ export default function UserMenu({ user, onSignOut, sidebarCloseTrigger }: UserM
           </div>
         </>
       )}
+      
+      {/* 用户管理弹窗 */}
+      <UserManageModal
+        isOpen={showManageModal}
+        onClose={() => setShowManageModal(false)}
+        user={user}
+      />
     </div>
   )
 }
