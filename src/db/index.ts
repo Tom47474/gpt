@@ -207,3 +207,19 @@ export const verifyUserPassword = async (email: string, password: string) => {
     const { password: _, ...userWithoutPassword } = user;
     return userWithoutPassword;
 }
+
+export const updateUserImageUrl = async (userId: number, imageUrl: string) => {
+    try {
+        const [updatedUser] = await db.update(usersTable)
+            .set({ 
+                imageUrl,
+                updatedAt: new Date()
+            })
+            .where(eq(usersTable.id, userId))
+            .returning();
+        return updatedUser;
+    } catch (error) {
+        console.error('Error updating user image URL:', error);
+        return null;
+    }
+}
