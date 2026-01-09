@@ -12,9 +12,10 @@ import { useAuth } from '@/app/contexts/AuthContext';
 import Header from '@/layouts/header';
 import { useTranslation } from 'react-i18next';
 import { GPTIcon } from '@/components/Icons';
-import Image from 'next/image'; 
+import Image from 'next/image';
 import { getLocalizedPath } from '@/lib/utils';
 import HighlightedText from '@/components/HighlightedText';
+import SelectComponent, { SelectOption } from "@/components/Select";
 
 export default function Page() {
   const { t } = useTranslation('common');
@@ -33,8 +34,8 @@ export default function Page() {
   useEffect(() => {
     if (!authLoading && !user) {
       // 触发打开登录模态框的事件
-      window.dispatchEvent(new CustomEvent('openAuthModal', { 
-        detail: { mode: 'sign-in' } 
+      window.dispatchEvent(new CustomEvent('openAuthModal', {
+        detail: { mode: 'sign-in' }
       }));
       // 重定向到首页
       router.push(getLocalizedPath('/'));
@@ -63,10 +64,22 @@ export default function Page() {
     enabled: !!chat?.data?.chat?.id
   })
 
-  const [model, setModel] = useState("deepseek-v3")
-  const handleChangeModel = () => {
-    setModel(model === 'deepseek-v3' ? 'deepseek-r1' : 'deepseek-v3')
-  }
+  const [model, setModel] = useState("kimi-k2-thinking")
+
+  useEffect(() => {
+    if(chat?.data?.chat?.model) {
+      setTimeout(() => {
+        setModel(chat?.data?.chat?.model);
+      }, 0);
+    }
+  }, [chat?.data?.chat?.model])
+
+  const MODEL_OPTIONS: SelectOption[] = [
+    { key: "kimi-k2-thinking", label: "Kimi-K2-Thinking(Multi-Modal)" },
+    { key: "qwen3-omni-flash", label: "Qwen3-Omni-Flash" },
+    { key: "qwen-omni-turbo", label: "Qwen-Omni-Turbo(Multi-Modal)" },
+    { key: "qwen-vl-plus", label: "Qwen-Vl-Plus(Multi-Modal)" },
+  ];
 
   // 提取 chatUserId 到变量，使依赖更清晰
   const chatUserId = chat?.data?.chat?.userId;
@@ -79,14 +92,20 @@ export default function Page() {
       body: {
         model: model,
         chatId: chat_id,
-        chatUserId: chatUserId,
-      }
+        chatUserId: chatUserId
+      },
     });
   }, [chatUserId, model, chat_id]);
 
   // 使用 id 参数实现延迟初始化：只有当 transport 准备好时才提供 id
   // 当 id 从 undefined 变为实际值时，useChat 会重新初始化
-  const chatId = transport ? `chat-${chat_id}-${chatUserId}` : undefined;
+  // const chatId = transport ? `chat-${chat_id}-${chatUserId}` : undefined;
+  // 关键修复：将 model 包含在 id 中，这样 model 改变时 useChat 会重新初始化
+  const chatId = useMemo(() => {
+    if (!transport) return undefined;
+    // 包含 model 确保 model 改变时 useChat 重新初始化
+    return `chat-${chat_id}-${chatUserId}-${model}`;
+  }, [transport, chat_id, chatUserId, model]);
 
   const { messages, sendMessage, status, setMessages } = useChat({
     id: chatId, // 当 transport 准备好时，id 会从 undefined 变为实际值，触发重新初始化
@@ -123,7 +142,7 @@ export default function Page() {
     } else if (previousMessenges?.data && previousMessenges.data.length === 0) {
       setMessages([]);
     }
-  }, [previousMessenges?.data, setMessages])
+  }, [previousMessenges?.data, setMessages, chatId])
 
   const handleSubmit = (e?: { preventDefault?: () => void }) => {
     e?.preventDefault?.();
@@ -206,8 +225,8 @@ export default function Page() {
     <div className='h-full flex flex-col bg-white'>
       {/* 使用统一的 Header 组件 - 三区域布局 */}
       {user && (
-        <Header 
-          variant="app" 
+        <Header
+          variant="app"
           showMenuButton={true}
           sticky={true}
           leftContent={
@@ -251,9 +270,8 @@ export default function Page() {
               <div
                 key={message.id}
                 ref={isHighlighted ? highlightMessageRef : null}
-                className={`flex flex-row gap-4 ${message?.role === 'assistant' ? 'justify-start' : "justify-end"} ${
-                  isHighlighted ? 'bg-yellow-50 rounded-lg p-2 -m-2 transition-colors' : ''
-                }`}
+                className={`flex flex-row gap-4 ${message?.role === 'assistant' ? 'justify-start' : "justify-end"} ${isHighlighted ? 'bg-yellow-50 rounded-lg p-2 -m-2 transition-colors' : ''
+                  }`}
               >
                 {message?.role === 'assistant' && (
                   <div className="flex-shrink-0 w-8 h-8 flex items-center justify-center">
@@ -261,20 +279,19 @@ export default function Page() {
                   </div>
                 )}
                 <div className={`flex-1 max-w-[80%] ${message?.role === 'assistant' ? '' : 'flex justify-end'}`}>
-                  <div className={`inline-block px-4 py-3 rounded-2xl ${
-                    message?.role === 'assistant' 
-                      ? 'bg-gray-100 text-gray-900' 
+                  <div className={`inline-block px-4 py-3 rounded-2xl ${message?.role === 'assistant'
+                      ? 'bg-gray-100 text-gray-900'
                       : 'bg-blue-600 text-white'
-                  }`}>
+                    }`}>
                     <div className="whitespace-pre-wrap break-words">
                       {message.parts?.map((part, index) =>
                         part.type === 'text' && 'text' in part ? (
                           <span key={index}>
-                            {searchQuery && isHighlighted 
+                            {searchQuery && isHighlighted
                               ? <HighlightedText
-                                  text={part.text}
-                                  query={searchQuery} />
-                              : ( part.text )
+                                text={part.text}
+                                query={searchQuery} />
+                              : (part.text)
                             }
                           </span>
                         ) : null,
@@ -310,52 +327,46 @@ export default function Page() {
 
       {/* 输入框区域 */}
       <div className="w-full max-w-3xl mx-auto px-6 mb-2">
-          <div className="flex flex-col items-center justify-center shadow-lg border border-gray-300 rounded-[28px] bg-white">
-            <div className="w-full flex items-center gap-3 px-4 py-3">
-              <button className="flex-shrink-0 text-gray-500 hover:text-gray-700">
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                </svg>
-              </button>
-              <textarea
-                className="flex-1 rounded-lg p-3 focus:outline-none resize-none bg-transparent"
-                rows={1}
-                value={input}
-                placeholder={t('placeholder')}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault();
-                    handleSubmit();
-                  }
-                }}
+        <div className="flex flex-col items-center justify-center shadow-lg border border-gray-300 rounded-[28px] bg-white">
+          <div className="w-full flex items-center gap-3 px-4 py-3">
+            <button className="flex-shrink-0 text-gray-500 hover:text-gray-700">
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+              </svg>
+            </button>
+            <textarea
+              className="flex-1 rounded-lg p-3 focus:outline-none resize-none bg-transparent"
+              rows={1}
+              value={input}
+              placeholder={t('placeholder')}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  handleSubmit();
+                }
+              }}
+            />
+          </div>
+
+          <div className="flex flex-row items-center justify-between w-full px-4 pb-3">
+            <div>
+              <SelectComponent
+                options={MODEL_OPTIONS}
+                value={model}
+                onChange={setModel}
+                placement="top"
               />
             </div>
-            
-            <div className="flex flex-row items-center justify-between w-full px-4 pb-3">
-              <div>
-                <div 
-                  className={`flex flex-row items-center justify-center rounded-lg border px-2 py-1 cursor-pointer transition-colors ${
-                    model === 'deepseek-r1' 
-                      ? "border-blue-300 bg-blue-200" 
-                      : "border-gray-300 hover:bg-gray-50"
-                  }`}
-                  onClick={handleChangeModel}
-                >
-                  <p className="text-sm">
-                    {t('deepThinking')}
-                  </p>
-                </div>
-              </div>
-              <div 
-                className="flex items-center justify-center cursor-pointer hover:opacity-80 transition-opacity"
-                onClick={handleSubmit}
-              >
-                <SendIcon size={32} />
-              </div>
+            <div
+              className="flex items-center justify-center cursor-pointer hover:opacity-80 transition-opacity"
+              onClick={handleSubmit}
+            >
+              <SendIcon size={32} />
             </div>
           </div>
         </div>
+      </div>
     </div>
   );
 }
