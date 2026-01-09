@@ -67,6 +67,13 @@ function isAuthenticated(req: NextRequest): boolean {
 export default async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl
 
+  // 0. 直接放行静态资源（包括 avatars 目录）
+  if (pathname.startsWith('/avatars/') || 
+      pathname.startsWith('/images/') ||
+      pathname.match(/\.(jpg|jpeg|png|gif|webp|svg|ico)$/i)) {
+    return NextResponse.next()
+  }
+
   // 1. 处理 API 路由：验证并拦截无效的 API 路径
   if (pathname.startsWith('/api')) {
     // 检查是否是有效的 API 路由
