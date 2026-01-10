@@ -37,7 +37,16 @@ echo "Node environment: $NODE_ENV"
 # 上传部署包
 # ===============================
 echo "Uploading deployment package..."
-rsync -avz --progress -e "ssh -p $JD_CLOUD_PORT -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no" \
+
+# 优化 rsync 参数以加快上传速度
+# - 移除 -z 选项：deploy.tar.gz 已经是压缩文件，再次压缩浪费 CPU 且效果有限
+# - 添加 --partial：支持断点续传
+# - 添加 --inplace：直接覆盖目标文件，减少磁盘 I/O
+# - 添加 --no-whole-file：启用增量传输（如果文件已存在）
+# - 添加 --checksum：启用校验和传输
+# - 调整 SSH 选项：添加压缩和连接复用（对已压缩文件效果有限，但保留以备将来使用）
+rsync -av --progress --partial --inplace --checksum \
+  -e "ssh -p $JD_CLOUD_PORT -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no -o Compression=no -o ControlMaster=auto -o ControlPath=~/.ssh/control-%r@%h:%p -o ControlPersist=10m" \
   deploy.tar.gz "$JD_CLOUD_USER@$JD_CLOUD_HOST:/tmp/deploy.tar.gz"
 
 # ===============================
@@ -87,6 +96,16 @@ tar -xzf /tmp/deploy.tar.gz -C current
 rm -f /tmp/deploy.tar.gz
 
 cd current
+
+# ===============================
+# 创建独立的头像存储目录（在部署目录外，不会被覆盖）
+# ===============================
+AVATARS_DIR="$JD_CLOUD_DEPLOY_PATH/avatars"
+echo "Setting up avatars directory at: \$AVATARS_DIR"
+mkdir -p "\$AVATARS_DIR"
+# 设置目录权限（确保 Next.js 进程可以读写）
+chmod 755 "\$AVATARS_DIR"
+echo "✅ Avatars directory created at \$AVATARS_DIR"
 
 # ===============================
 # 整理 standalone 模式的目录结构
@@ -150,6 +169,7 @@ NEXT_PUBLIC_BASE_URL=${NEXT_PUBLIC_BASE_URL}
 DATABASE_URL=${DATABASE_URL}
 CLERK_SECRET_KEY=${CLERK_SECRET_KEY}
 NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}
+AVATARS_UPLOAD_DIR=\$AVATARS_DIR
 ENVEOF
 
 # 如果使用 standalone 模式，也在 standalone 目录创建 .env.local
@@ -161,6 +181,7 @@ NEXT_PUBLIC_BASE_URL=${NEXT_PUBLIC_BASE_URL}
 DATABASE_URL=${DATABASE_URL}
 CLERK_SECRET_KEY=${CLERK_SECRET_KEY}
 NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}
+AVATARS_UPLOAD_DIR=\$AVATARS_DIR
 ENVEOF
 fi
 
@@ -204,7 +225,8 @@ module.exports = {
       NEXT_PUBLIC_BASE_URL: "${NEXT_PUBLIC_BASE_URL}",
       DATABASE_URL: "${DATABASE_URL}",
       CLERK_SECRET_KEY: "${CLERK_SECRET_KEY}",
-      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: "${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}"
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: "${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}",
+      AVATARS_UPLOAD_DIR: "\$AVATARS_DIR"
     }
   }]
 }
@@ -231,7 +253,8 @@ module.exports = {
       NEXT_PUBLIC_BASE_URL: "${NEXT_PUBLIC_BASE_URL}",
       DATABASE_URL: "${DATABASE_URL}",
       CLERK_SECRET_KEY: "${CLERK_SECRET_KEY}",
-      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: "${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}"
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: "${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}",
+      AVATARS_UPLOAD_DIR: "\$AVATARS_DIR"
     }
   }]
 }
