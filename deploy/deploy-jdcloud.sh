@@ -98,6 +98,16 @@ rm -f /tmp/deploy.tar.gz
 cd current
 
 # ===============================
+# 创建独立的头像存储目录（在部署目录外，不会被覆盖）
+# ===============================
+AVATARS_DIR="$JD_CLOUD_DEPLOY_PATH/avatars"
+echo "Setting up avatars directory at: \$AVATARS_DIR"
+mkdir -p "\$AVATARS_DIR"
+# 设置目录权限（确保 Next.js 进程可以读写）
+chmod 755 "\$AVATARS_DIR"
+echo "✅ Avatars directory created at \$AVATARS_DIR"
+
+# ===============================
 # 整理 standalone 模式的目录结构
 # ===============================
 if [ -d ".next/standalone" ]; then
@@ -159,6 +169,7 @@ NEXT_PUBLIC_BASE_URL=${NEXT_PUBLIC_BASE_URL}
 DATABASE_URL=${DATABASE_URL}
 CLERK_SECRET_KEY=${CLERK_SECRET_KEY}
 NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}
+AVATARS_UPLOAD_DIR=\$AVATARS_DIR
 ENVEOF
 
 # 如果使用 standalone 模式，也在 standalone 目录创建 .env.local
@@ -170,6 +181,7 @@ NEXT_PUBLIC_BASE_URL=${NEXT_PUBLIC_BASE_URL}
 DATABASE_URL=${DATABASE_URL}
 CLERK_SECRET_KEY=${CLERK_SECRET_KEY}
 NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}
+AVATARS_UPLOAD_DIR=\$AVATARS_DIR
 ENVEOF
 fi
 
@@ -213,7 +225,8 @@ module.exports = {
       NEXT_PUBLIC_BASE_URL: "${NEXT_PUBLIC_BASE_URL}",
       DATABASE_URL: "${DATABASE_URL}",
       CLERK_SECRET_KEY: "${CLERK_SECRET_KEY}",
-      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: "${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}"
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: "${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}",
+      AVATARS_UPLOAD_DIR: "\$AVATARS_DIR"
     }
   }]
 }
@@ -240,7 +253,8 @@ module.exports = {
       NEXT_PUBLIC_BASE_URL: "${NEXT_PUBLIC_BASE_URL}",
       DATABASE_URL: "${DATABASE_URL}",
       CLERK_SECRET_KEY: "${CLERK_SECRET_KEY}",
-      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: "${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}"
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: "${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}",
+      AVATARS_UPLOAD_DIR: "\$AVATARS_DIR"
     }
   }]
 }
