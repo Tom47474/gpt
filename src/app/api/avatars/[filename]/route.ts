@@ -30,25 +30,8 @@ export async function GET(
     // 读取文件
     const fileBuffer = await readFile(filePath);
     
-    // 根据文件扩展名确定 Content-Type
-    const ext = filename.split('.').pop()?.toLowerCase();
-    const contentType = ext === 'jpg' || ext === 'jpeg' 
-      ? 'image/jpeg' 
-      : ext === 'png' 
-      ? 'image/png' 
-      : ext === 'gif'
-      ? 'image/gif'
-      : ext === 'webp'
-      ? 'image/webp'
-      : 'image/jpeg';
-
-    // 返回文件，设置适当的缓存头
-    return new NextResponse(fileBuffer, {
-      headers: {
-        'Content-Type': contentType,
-        'Cache-Control': 'public, max-age=31536000, immutable',
-      },
-    });
+    // 返回文件
+    return new NextResponse(fileBuffer);
   } catch (error) {
     console.error('Error serving avatar:', error);
     return new NextResponse('Internal server error', { status: 500 });

@@ -35,7 +35,7 @@ const VALID_API_ROUTES = [
   '/api/search-chats',
   '/api/auth', // 认证相关 API 也是有效的
   '/api/upload-avatar',
-  '/api/avatars', // 头像访问 API
+  '/api/avatars',
 ]
 
 // 检查是否是有效的 API 路由
@@ -68,21 +68,8 @@ function isAuthenticated(req: NextRequest): boolean {
 export default async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl
 
-  // 0. 直接放行静态资源和头像 API 路由
-  if (pathname.startsWith('/api/avatars/') ||
-      pathname.startsWith('/avatars/') || 
-      pathname.startsWith('/images/') ||
-      pathname.match(/\.(jpg|jpeg|png|gif|webp|svg|ico)$/i)) {
-    return NextResponse.next()
-  }
-
   // 1. 处理 API 路由：验证并拦截无效的 API 路径
   if (pathname.startsWith('/api')) {
-    // 头像 API 路由已经在上面的 0 步骤处理了，直接放行
-    if (pathname.startsWith('/api/avatars/')) {
-      return NextResponse.next()
-    }
-    
     // 检查是否是有效的 API 路由
     if (!isValidApiRoute(pathname)) {
       return new NextResponse(null, { status: 404 })
