@@ -47,8 +47,10 @@ export async function POST(req: Request) {
         const fileExtension = image.name.split('.').pop() || 'jpg';
         const fileName = `${user.id}-${Date.now()}.${fileExtension}`;
         
-        // 6. 设置保存路径（public/avatars 目录）
-        const avatarsDir = join(process.cwd(), 'public', 'avatars');
+        // 6. 设置保存路径（使用环境变量指定的独立目录）
+        const avatarsDir = process.env.AVATARS_UPLOAD_DIR 
+            ? process.env.AVATARS_UPLOAD_DIR
+            : join(process.cwd(), 'public', 'avatars');
 
         // 7. 如果目录不存在，创建目录
         if (!existsSync(avatarsDir)) {
