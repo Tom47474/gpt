@@ -50,7 +50,7 @@ export async function POST(req: Request) {
         // 6. 设置保存路径（使用环境变量指定的独立目录）
         const avatarsDir = process.env.AVATARS_UPLOAD_DIR 
             ? process.env.AVATARS_UPLOAD_DIR
-            : join(process.cwd(), '..', 'avatars'); // 默认保存到部署目录外的 avatars 目录
+            : join(process.cwd(), 'public', 'avatars');
 
         // 7. 如果目录不存在，创建目录
         if (!existsSync(avatarsDir)) {

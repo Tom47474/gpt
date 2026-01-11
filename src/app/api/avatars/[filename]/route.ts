@@ -15,10 +15,12 @@ export async function GET(
       return new NextResponse('Invalid filename', { status: 400 });
     }
 
+
+
     // 获取头像目录路径（从环境变量或默认路径）
     const avatarsDir = process.env.AVATARS_UPLOAD_DIR 
       ? process.env.AVATARS_UPLOAD_DIR
-      : join(process.cwd(), '..', 'avatars');
+      : join(process.cwd(), 'public', 'avatars');
     
     const filePath = join(avatarsDir, filename);
 
