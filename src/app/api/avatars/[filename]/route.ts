@@ -5,10 +5,10 @@ import { existsSync } from 'fs';
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: { filename: string } }
+  { params }: { params: Promise<{ filename: string }> }
 ) {
   try {
-    const { filename } = params;
+    const { filename } = await params;
     
     // 安全验证：只允许字母、数字、点、连字符和下划线
     if (!/^[a-zA-Z0-9._-]+$/.test(filename)) {
