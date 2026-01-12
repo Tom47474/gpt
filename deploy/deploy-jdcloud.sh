@@ -32,41 +32,87 @@ echo "  - Port: $APP_PORT"
 echo "  - Env : $NODE_ENV"
 
 # ===============================
-# 上传部署包（使用 tar.gz + scp，最快）
+# 上传部署包（优化版：并行压缩 + 快速传输）
 # ===============================
+START_TIME=$(date +%s)
+
 echo "📦 Packaging deployment files..."
+PACK_START=$(date +%s)
 
-# 创建临时打包目录
-TEMP_DIR=$(mktemp -d)
-trap "rm -rf $TEMP_DIR" EXIT
+# 检查是否有并行压缩工具（pigz），如果有则使用，否则使用快速压缩
+if command -v pigz >/dev/null 2>&1; then
+  echo "⚡ Using parallel compression (pigz)..."
+  tar -cf - \
+    --exclude='node_modules/.cache' \
+    --exclude='*.map' \
+    --exclude='.next/cache' \
+    --exclude='node_modules/.bin/*.cmd' \
+    --exclude='node_modules/.bin/*.ps1' \
+    --exclude='**/__pycache__' \
+    --exclude='**/.DS_Store' \
+    --exclude='**/Thumbs.db' \
+    .next/standalone \
+    .next/static \
+    public \
+    package.json \
+    node_modules/.bin 2>/dev/null | pigz -p $(nproc 2>/dev/null || echo 4) > deploy.tar.gz
+else
+  echo "📦 Using fast compression (gzip -1)..."
+  # 使用快速压缩级别（-1），速度优先
+  tar -czf deploy.tar.gz \
+    --exclude='node_modules/.cache' \
+    --exclude='*.map' \
+    --exclude='.next/cache' \
+    --exclude='node_modules/.bin/*.cmd' \
+    --exclude='node_modules/.bin/*.ps1' \
+    --exclude='**/__pycache__' \
+    --exclude='**/.DS_Store' \
+    --exclude='**/Thumbs.db' \
+    --use-compress-program='gzip -1' \
+    .next/standalone \
+    .next/static \
+    public \
+    package.json \
+    node_modules/.bin 2>/dev/null || tar -czf deploy.tar.gz \
+    --exclude='node_modules/.cache' \
+    --exclude='*.map' \
+    --exclude='.next/cache' \
+    .next/standalone \
+    .next/static \
+    public \
+    package.json \
+    node_modules/.bin
+fi
 
-# 打包部署文件
-tar -czf "$TEMP_DIR/deploy.tar.gz" \
-  --exclude='node_modules/.cache' \
-  --exclude='*.map' \
-  .next/standalone \
-  .next/static \
-  public \
-  package.json \
-  node_modules/.bin 2>/dev/null || true
+PACK_END=$(date +%s)
+PACK_TIME=$((PACK_END - PACK_START))
 
-FILE_SIZE=$(stat -f%z "$TEMP_DIR/deploy.tar.gz" 2>/dev/null || stat -c%s "$TEMP_DIR/deploy.tar.gz" 2>/dev/null || echo "0")
+FILE_SIZE=$(stat -f%z deploy.tar.gz 2>/dev/null || stat -c%s deploy.tar.gz 2>/dev/null || echo "0")
 FILE_SIZE_MB=$((FILE_SIZE / 1024 / 1024))
-echo "📊 Package size: ${FILE_SIZE_MB}MB"
+echo "📊 Package size: ${FILE_SIZE_MB}MB (packaged in ${PACK_TIME}s)"
 
-echo "⚡ Uploading deployment package (scp)..."
+echo "⚡ Uploading deployment package..."
+UPLOAD_START=$(date +%s)
 
-# 使用 scp 上传（对单个文件最快）
-scp -P "$JD_CLOUD_PORT" \
-    -i ~/.ssh/id_rsa \
-    -o StrictHostKeyChecking=no \
-    -o Compression=no \
-    -o ServerAliveInterval=60 \
-    -o ServerAliveCountMax=3 \
-    -o TCPKeepAlive=yes \
-    -o BatchMode=yes \
-    -o ConnectTimeout=30 \
-    "$TEMP_DIR/deploy.tar.gz" "$JD_CLOUD_USER@$JD_CLOUD_HOST:/tmp/deploy.tar.gz"
+# 使用 rsync 替代 scp（支持断点续传和更好的进度显示）
+# 对于单个文件，rsync 和 scp 速度相近，但 rsync 有更好的错误处理
+rsync -av --progress --partial \
+  -e "ssh -p $JD_CLOUD_PORT -i ~/.ssh/id_rsa \
+      -o StrictHostKeyChecking=no \
+      -o Compression=no \
+      -o ServerAliveInterval=60 \
+      -o ServerAliveCountMax=3 \
+      -o TCPKeepAlive=yes \
+      -o BatchMode=yes \
+      -o ConnectTimeout=30" \
+  deploy.tar.gz "$JD_CLOUD_USER@$JD_CLOUD_HOST:/tmp/deploy.tar.gz"
+
+UPLOAD_END=$(date +%s)
+UPLOAD_TIME=$((UPLOAD_END - UPLOAD_START))
+echo "⏱️  Upload completed in ${UPLOAD_TIME}s"
+
+# 清理本地打包文件
+rm -f deploy.tar.gz
 
 # ===============================
 # 远程部署
@@ -97,7 +143,16 @@ CURRENT="\$DEPLOY_ROOT/current"
 echo "===== Extracting deployment package ====="
 mkdir -p "\$DEPLOY_ROOT/releases"
 mkdir -p "\$RELEASE"
-tar -xzf /tmp/deploy.tar.gz -C "\$RELEASE"
+
+# 检查是否有并行解压工具（pigz），如果有则使用
+if command -v unpigz >/dev/null 2>&1; then
+  echo "⚡ Using parallel decompression..."
+  unpigz -c /tmp/deploy.tar.gz | tar -xf - -C "\$RELEASE"
+else
+  # 使用标准解压
+  tar -xzf /tmp/deploy.tar.gz -C "\$RELEASE"
+fi
+
 rm -f /tmp/deploy.tar.gz
 
 echo "===== Switch release ====="
@@ -155,4 +210,7 @@ pm2 save
 echo "✅ Deployment success"
 EOF
 
+END_TIME=$(date +%s)
+TOTAL_TIME=$((END_TIME - START_TIME))
+echo "⏱️  Total deployment time: ${TOTAL_TIME}s"
 echo "🎉 Done!"
