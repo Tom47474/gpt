@@ -47,10 +47,10 @@ export async function POST(req: Request) {
         const fileExtension = image.name.split('.').pop() || 'jpg';
         const fileName = `${user.id}-${Date.now()}.${fileExtension}`;
         
-        // 6. 设置保存路径（使用环境变量指定的独立目录）
-        const avatarsDir = process.env.AVATARS_UPLOAD_DIR 
-            ? process.env.AVATARS_UPLOAD_DIR
-            : join(process.cwd(), 'public', 'avatars');
+        // 6. 设置保存路径（保存到 public/avatars 目录）
+        // 在 standalone 模式下，process.cwd() 应该是 .next/standalone 目录
+        // PM2 的 cwd 设置为 $DEPLOY_ROOT/current/.next/standalone
+        const avatarsDir = join(process.cwd(), 'public', 'avatars');
 
         // 7. 如果目录不存在，创建目录
         if (!existsSync(avatarsDir)) {
@@ -62,6 +62,16 @@ export async function POST(req: Request) {
         const bytes = await image.arrayBuffer();
         const buffer = Buffer.from(bytes);
         await writeFile(filePath, buffer);
+        
+        // 添加调试日志
+        console.log('Avatar uploaded:', {
+            fileName,
+            cwd: process.cwd(),
+            avatarsDir,
+            filePath,
+            fileSize: buffer.length,
+            exists: existsSync(filePath)
+        });
 
         // 9. 生成文件的访问 URL（通过 API 路由访问）
         const imageUrl = `/api/avatars/${fileName}`;
