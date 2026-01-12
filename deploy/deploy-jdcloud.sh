@@ -144,6 +144,19 @@ echo "===== Extracting deployment package ====="
 mkdir -p "\$DEPLOY_ROOT/releases"
 mkdir -p "\$RELEASE"
 
+# 备份旧版本中运行时上传的头像（如果存在）
+OLD_AVATARS_DIR=""
+if [ -L "\$CURRENT" ] && [ -d "\$CURRENT/.next/standalone/public/avatars" ]; then
+  OLD_AVATARS_DIR="\$CURRENT/.next/standalone/public/avatars"
+  AVATAR_COUNT=\$(find "\$OLD_AVATARS_DIR" -type f 2>/dev/null | wc -l)
+  if [ "\$AVATAR_COUNT" -gt 0 ]; then
+    echo "📸 Found \$AVATAR_COUNT avatar files in old release, backing up..."
+    mkdir -p /tmp/avatars-backup
+    cp -r "\$OLD_AVATARS_DIR" /tmp/avatars-backup/ 2>/dev/null || true
+    echo "✅ Avatars backed up"
+  fi
+fi
+
 # 检查是否有并行解压工具（pigz），如果有则使用
 if command -v unpigz >/dev/null 2>&1; then
   echo "⚡ Using parallel decompression..."
@@ -154,6 +167,20 @@ else
 fi
 
 rm -f /tmp/deploy.tar.gz
+
+echo "===== Restoring runtime uploaded avatars ====="
+# 恢复运行时上传的头像到新 release
+if [ -d "/tmp/avatars-backup/avatars" ]; then
+  NEW_AVATARS_DIR="\$RELEASE/.next/standalone/public/avatars"
+  mkdir -p "\$NEW_AVATARS_DIR"
+  if [ -n "\$(ls -A /tmp/avatars-backup/avatars 2>/dev/null)" ]; then
+    echo "📸 Restoring avatars to new release..."
+    cp -r /tmp/avatars-backup/avatars/* "\$NEW_AVATARS_DIR/" 2>/dev/null || true
+    RESTORED_COUNT=\$(find "\$NEW_AVATARS_DIR" -type f 2>/dev/null | wc -l)
+    echo "✅ Restored \$RESTORED_COUNT avatar files"
+  fi
+  rm -rf /tmp/avatars-backup
+fi
 
 echo "===== Switch release ====="
 
