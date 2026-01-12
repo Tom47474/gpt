@@ -216,16 +216,28 @@ fi
 pm2 stop "gpt-app-$ENV" 2>/dev/null || true
 pm2 delete "gpt-app-$ENV" 2>/dev/null || true
 
+# 等待进程完全停止
+sleep 2
+
+# 获取当前工作目录的绝对路径（避免变量展开问题）
+STANDALONE_DIR=\$(pwd)
+echo "Standalone directory: \$STANDALONE_DIR"
+
 cat > ecosystem.config.js << PM2EOF
 module.exports = {
   apps: [{
     name: "gpt-app-$ENV",
     script: "server.js",
-    cwd: "\$DEPLOY_ROOT/current/.next/standalone",
+    cwd: "\$STANDALONE_DIR",
     env: {
       NODE_ENV: "$NODE_ENV",
       PORT: $APP_PORT,
-      HOSTNAME: "0.0.0.0"
+      HOSTNAME: "0.0.0.0",
+      NEXT_PUBLIC_DEEPSEEK_API_KEY: "${NEXT_PUBLIC_DEEPSEEK_API_KEY}",
+      NEXT_PUBLIC_BASE_URL: "${NEXT_PUBLIC_BASE_URL}",
+      DATABASE_URL: "${DATABASE_URL}",
+      CLERK_SECRET_KEY: "${CLERK_SECRET_KEY}",
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: "${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}"
     }
   }]
 }
@@ -233,6 +245,10 @@ PM2EOF
 
 pm2 start ecosystem.config.js
 pm2 save
+
+# 等待服务启动并验证
+sleep 2
+pm2 status "gpt-app-$ENV"
 
 echo "✅ Deployment success"
 EOF
