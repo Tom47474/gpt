@@ -8,9 +8,10 @@ import { getCurrentUser } from '@/lib/auth';
 export const maxDuration = 30;
 
 const deepseek = createDeepSeek({
-    apiKey: process.env.NEXT_PUBLIC_DEEPSEEK_API_KEY,
+    apiKey: process.env.DASHSCOPE_API_KEY,
     baseURL: process.env.NEXT_PUBLIC_BASE_URL,
 })
+
 
 
 export async function POST(req: Request) {
