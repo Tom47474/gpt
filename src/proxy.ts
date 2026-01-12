@@ -68,8 +68,31 @@ function isAuthenticated(req: NextRequest): boolean {
 export default async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl
 
-  // 1. 处理 API 路由：验证并拦截无效的 API 路径
+  // 0. 处理旧的头像 URL 格式（/avatars/xxx），重定向到新的 API 路由
+  if (pathname.startsWith('/avatars/') && !pathname.startsWith('/api/avatars/')) {
+    const filename = pathname.replace('/avatars/', '')
+    // 安全验证：只允许字母、数字、点、连字符和下划线
+    if (/^[a-zA-Z0-9._-]+$/.test(filename)) {
+      const url = req.nextUrl.clone()
+      url.pathname = `/api/avatars/${filename}`
+      return NextResponse.redirect(url, 301) // 301 永久重定向
+    }
+  }
+
+  // 1. 直接放行静态资源和头像 API 路由
+  if (pathname.startsWith('/api/avatars/') ||
+      pathname.startsWith('/images/') ||
+      pathname.match(/\.(jpg|jpeg|png|gif|webp|svg|ico)$/i)) {
+    return NextResponse.next()
+  }
+
+  // 2. 处理 API 路由：验证并拦截无效的 API 路径
   if (pathname.startsWith('/api')) {
+    // 头像 API 路由已经在上面的 1 步骤处理了，直接放行
+    if (pathname.startsWith('/api/avatars/')) {
+      return NextResponse.next()
+    }
+    
     // 检查是否是有效的 API 路由
     if (!isValidApiRoute(pathname)) {
       return new NextResponse(null, { status: 404 })
@@ -91,28 +114,28 @@ export default async function middleware(req: NextRequest) {
     return NextResponse.next()
   }
 
-  // 2. 处理无效的 locale 路径（如 /zhkkk, /enkkk）
+  // 3. 处理无效的 locale 路径（如 /zhkkk, /enkkk）
   if (pathname.startsWith('/zh') || pathname.startsWith('/en')) {
     if (!isValidLocalePath(pathname)) {
       return new NextResponse(null, { status: 404 })
     }
   }
 
-  // 3. 如果访问 /zh 或 /zh/xxx，重定向到去掉 /zh 的路径（中文不显示前缀）
+  // 4. 如果访问 /zh 或 /zh/xxx，重定向到去掉 /zh 的路径（中文不显示前缀）
   if (pathname === '/zh' || pathname.startsWith('/zh/')) {
     const url = req.nextUrl.clone()
     url.pathname = pathname.replace('/zh', '') || '/'
     return NextResponse.redirect(url)
   }
 
-  // 4. 如果访问根路径 /，内部重写为 /zh（URL保持为 /）
+  // 5. 如果访问根路径 /，内部重写为 /zh（URL保持为 /）
   if (pathname === '/') {
     const url = req.nextUrl.clone()
     url.pathname = '/zh'
     return NextResponse.rewrite(url)
   }
 
-  // 5. 如果访问中文路径（没有 /en 前缀，也不是 /zh），重写为 /zh/xxx（URL保持不变）
+  // 6. 如果访问中文路径（没有 /en 前缀，也不是 /zh），重写为 /zh/xxx（URL保持不变）
   // 这样可以让 /chat/123 匹配到 [locale]/chat/[chat_id] 路由
   if (!pathname.startsWith('/en') && !pathname.startsWith('/zh') && !pathname.startsWith('/_next')) {
     const url = req.nextUrl.clone()
@@ -120,7 +143,7 @@ export default async function middleware(req: NextRequest) {
     return NextResponse.rewrite(url)
   }
 
-  // 6. 权限检查（页面路由）
+  // 7. 权限检查（页面路由）
   // 如果访问的是需要认证的页面，检查用户是否已登录
   if (!isPublicRoute(pathname)) {
     if (!isAuthenticated(req)) {
