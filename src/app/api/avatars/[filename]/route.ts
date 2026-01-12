@@ -24,8 +24,26 @@ export async function GET(
     
     const filePath = join(avatarsDir, filename);
 
+    // 添加调试日志（生产环境可以移除或改为条件日志）
+    if (process.env.NODE_ENV !== 'production') {
+      console.log('Avatar request:', {
+        filename,
+        cwd: process.cwd(),
+        avatarsDir,
+        filePath,
+        exists: existsSync(filePath)
+      });
+    }
+
     // 检查文件是否存在
     if (!existsSync(filePath)) {
+      console.error('Avatar file not found:', {
+        filename,
+        cwd: process.cwd(),
+        avatarsDir,
+        filePath,
+        envDir: process.env.AVATARS_UPLOAD_DIR
+      });
       return new NextResponse('File not found', { status: 404 });
     }
 
