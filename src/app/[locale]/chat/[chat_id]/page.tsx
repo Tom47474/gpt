@@ -16,6 +16,9 @@ import Image from 'next/image';
 import { getLocalizedPath } from '@/lib/utils';
 import HighlightedText from '@/components/HighlightedText';
 import SelectComponent, { SelectOption } from "@/components/Select";
+import UploadMenu from '@/components/uploadFiles/UploadMenu';
+import UploadFile, { FileItem, UploadFileHandle } from '@/components/uploadFiles/UploadFile';
+
 
 export default function Page() {
   const { t } = useTranslation('common');
@@ -29,6 +32,12 @@ export default function Page() {
   const searchQuery = searchParams.get('search')
   const highlightMessageRef = useRef<HTMLDivElement>(null)
   const isClearingHighlightRef = useRef(false)  // 添加标记，跟踪是否正在清除高亮
+  const [selectedFiles, setSelectedFiles] = useState<FileItem[]>([]);
+  const uploadFileRef = useRef<UploadFileHandle>(null);
+
+  const handleFileSelect = (files: FileList | null) => {
+    uploadFileRef.current?.handleFileSelect(files);
+  }
 
   // 认证检查：如果未登录，重定向到首页并打开登录模态框
   useEffect(() => {
@@ -328,12 +337,9 @@ export default function Page() {
       {/* 输入框区域 */}
       <div className="w-full max-w-3xl mx-auto px-6 mb-2">
         <div className="flex flex-col items-center justify-center shadow-lg border border-gray-300 rounded-[28px] bg-white">
+          <UploadFile ref={uploadFileRef} maxFilesCount={5} onFilesChange={setSelectedFiles} />
           <div className="w-full flex items-center gap-3 px-4 py-3">
-            <button className="flex-shrink-0 text-gray-500 hover:text-gray-700">
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-              </svg>
-            </button>
+            <UploadMenu onFileSelect={handleFileSelect} />
             <textarea
               className="flex-1 rounded-lg p-3 focus:outline-none resize-none bg-transparent"
               rows={1}
