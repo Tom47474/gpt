@@ -35,6 +35,7 @@ const VALID_API_ROUTES = [
   '/api/search-chats',
   '/api/auth', // 认证相关 API 也是有效的
   '/api/upload-avatar',
+  '/api/avatars',
 ]
 
 // 检查是否是有效的 API 路由

@@ -64,7 +64,7 @@ export async function POST(req: Request) {
         await writeFile(filePath, buffer);
 
         // 9. 生成文件的访问 URL
-        const imageUrl = `/avatars/${fileName}`;
+        const imageUrl = `/api/avatars/${fileName}`;
 
         // 10. 更新数据库中的 imageUrl
         const updatedUser = await updateUserImageUrl(user.id, imageUrl);
