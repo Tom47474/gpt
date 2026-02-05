@@ -8,7 +8,7 @@ if [ "$ENV" = "prod" ]; then
   APP_PORT="${JD_CLOUD_APP_PORT:-818}"
   NODE_ENV="production"
 else
-  APP_PORT="${JD_CLOUD_APP_PORT:-3000}"
+  APP_PORT="${JD_CLOUD_APP_PORT:-627}"
   NODE_ENV="test"
 fi
 
