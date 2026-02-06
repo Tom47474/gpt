@@ -49,12 +49,18 @@ export const getChats = async (userId: string) => {
 
 
 // messages
-export const createMessage = async (chatId: number, content: string, role: string) => {
+export const createMessage = async (
+    chatId: number, 
+    content: string, 
+    role: string,
+    fileUrls?: Array<{ url: string; originalName: string; mediaType?: string }>,
+) => {
     try {
         const [newMessage] = await db.insert(messagesTable).values({
             chatId: chatId,
             content: content,
             role: role,
+            fileUrls: fileUrls && fileUrls.length > 0 ? JSON.stringify(fileUrls) : null,
         }).returning()
         return newMessage
     } catch (error) {
@@ -66,7 +72,10 @@ export const createMessage = async (chatId: number, content: string, role: strin
 export const getMessage = async (chatId: number) => {
     try {
         const message = await db.select().from(messagesTable).where(eq(messagesTable.chatId, chatId))
-        return message
+        return message.map(msg => ({
+            ...msg,
+            fileUrls: msg.fileUrls ? JSON.parse(msg.fileUrls) : null,
+        }))
     } catch (error) {
         console.error('Error getting message by chatId:', error)
         return null

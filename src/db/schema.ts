@@ -11,7 +11,8 @@ export const messagesTable = pgTable("messages", {
     id: serial("id").primaryKey(),
     chatId: integer("chat_id").references(() => chatsTable.id),
     role: text("role").notNull(),
-    content: text("content").notNull()
+    content: text("content").notNull(),
+    fileUrls: text("file_urls"),
 })
 
 

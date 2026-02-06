@@ -18,6 +18,7 @@ import HighlightedText from '@/components/HighlightedText';
 import SelectComponent, { SelectOption } from "@/components/Select";
 import UploadMenu from '@/components/uploadFiles/UploadMenu';
 import UploadFile, { FileItem, UploadFileHandle } from '@/components/uploadFiles/UploadFile';
+import { send } from 'process';
 
 
 export default function Page() {
@@ -34,9 +35,38 @@ export default function Page() {
   const isClearingHighlightRef = useRef(false)  // 添加标记，跟踪是否正在清除高亮
   const [selectedFiles, setSelectedFiles] = useState<FileItem[]>([]);
   const uploadFileRef = useRef<UploadFileHandle>(null);
+  const [uploadingFiles, setUploadingFiles] = useState(false);
 
   const handleFileSelect = (files: FileList | null) => {
     uploadFileRef.current?.handleFileSelect(files);
+  }
+
+
+  // 把文件上传到服务器
+  const uploadFiles = async (files: FileItem[]): Promise<Array< {url: string; type: string} >> => {
+    console.log('准备上传文件到服务器.....')
+    const uploadResults: Array<{ url: string; type: string }> = [];
+    for (const fileItem of files) {
+      try {
+        const formData = new FormData();
+        formData.append('file', fileItem.file);
+        const res = await axios.post('/api/upload', formData, {
+          headers: {
+            'Content-Type': 'multipart/form-data',
+          },
+        });
+
+        if (res.data.fileUrl) {
+          uploadResults.push({
+            url: res.data.fileUrl,
+            type: res.data.fileType || fileItem.file.type || 'applcation/octet-stream'
+          });
+        }
+      } catch (error) {
+        console.error('Error uploading file:', error);
+      }
+    }
+    return uploadResults;
   }
 
   // 认证检查：如果未登录，重定向到首页并打开登录模态框
@@ -140,24 +170,146 @@ export default function Page() {
     }
   }, [chat_id])
 
+
+  /**
+   * 
+   * 数据库那边的初始文件名携带已完成，前端还未更新
+   */
   useEffect(() => {
     if (previousMessenges?.data && previousMessenges?.data?.length > 0) {
-      const convertedMessages = previousMessenges.data.map((msg: MessagesModel, index: number) => ({
-        id: `msg-${index}`,
-        role: msg.role,
-        parts: [{ type: 'text' as const, text: msg.content }]
-      }));
+      console.log("previousMessenges-------->", previousMessenges)
+      const convertedMessages = previousMessenges.data.map((msg: MessagesModel, index: number) => {
+        // 这里需要构建从数据库刷新过来的消息结构
+        const parts: Array<{ type: 'text', text: string } | { type: 'file'; url: string; filename?: string; mediaType?: string }> = [];
+        // 文本内容
+        if (msg.content) {
+          parts.push({ type: 'text' as const, text: msg.content })
+        }
+        // 文件（支持对象格式 { url, originalName, mediaType } 和旧格式字符串 URL）
+        if (msg.fileUrls && Array.isArray(msg.fileUrls) && msg.fileUrls.length > 0) {
+          msg.fileUrls.forEach((fileInfo: string | { url: string; originalName?: string; filename?: string; mediaType?: string }) => {
+            let url: string;
+            let filename: string;
+            let mediaType: string | undefined;
+
+            if (typeof fileInfo === 'string') {
+              url = fileInfo;
+              const urlParts = url.split('/');
+              filename = urlParts[urlParts.length - 1] || 'file';
+            } else {
+              url = fileInfo.url;
+              filename = fileInfo.originalName ?? fileInfo.filename ?? 'file';
+              mediaType = fileInfo.mediaType;
+            }
+
+            if (!mediaType) {
+              const fileExt = filename.split('.').pop()?.toLowerCase() || '';
+              const mimeTypes: Record<string, string> = {
+                'jpg': 'image/jpeg',
+                'jpeg': 'image/jpeg',
+                'png': 'image/png',
+                'gif': 'image/gif',
+                'webp': 'image/webp',
+                'pdf': 'application/pdf',
+                'doc': 'application/msword',
+                'docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                'txt': 'text/plain',
+              };
+              mediaType = mimeTypes[fileExt] || 'application/octet-stream';
+            }
+
+            parts.push({
+              type: 'file' as const,
+              url,
+              filename,
+              mediaType,
+            });
+          });
+        }
+        return {
+          id: `msg-${index}`,
+          role: msg.role,
+          parts: parts
+        };
+      });
+
       setMessages(convertedMessages);
+
     } else if (previousMessenges?.data && previousMessenges.data.length === 0) {
       setMessages([]);
     }
   }, [previousMessenges?.data, setMessages, chatId])
 
-  const handleSubmit = (e?: { preventDefault?: () => void }) => {
+  // 文件格式化函数
+  const formatFileSize = (bytes: number): string => {
+    if (bytes === 0) return '0 Bytes';
+    const k = 1024;
+    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
+  };
+
+  const getFileIcon = (type: string) => {
+    if (type.startsWith('image/')) {
+      return (
+        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+        </svg>
+      );
+    }
+    return (
+      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+      </svg>
+    );
+  };
+
+  const handleSubmit = async (e?: { preventDefault?: () => void }) => {
     e?.preventDefault?.();
     if (input.trim() && status === 'ready' && transport) {
-      sendMessage({ text: input });
+
+      // 如果有文件，先上传到服务器
+      let uploadedFileUrls: Array<{ url: string; type: string; filename: string }> = [];
+      if (selectedFiles.length > 0) {
+        setUploadingFiles(true);
+        try {
+          const uploadResults = await uploadFiles(selectedFiles);
+          uploadedFileUrls = uploadResults.map((result, index) => ({
+            ...result,
+            filename: selectedFiles[index].file.name
+          }));
+
+        } catch (error) {
+          console.error('文件上传失败:', error);
+          setUploadingFiles(false);
+          return; // 上传失败，不发送消息
+        }
+        setUploadingFiles(false);
+      }
+
+
+      sendMessage({
+        parts: [
+          { type: 'text', text: input },
+          ...uploadedFileUrls.map(file => ({
+            type: 'file' as const,
+            mediaType: file.type || 'application/octet-stream',
+            url: file.url,
+            filename: file.filename
+          }))
+        ]
+      });
+      console.log('sendMessage--->',  [
+        { type: 'text', text: input },
+        ...selectedFiles.map(f => ({
+          type: 'file' as const,
+          mediaType: f.file.type || 'application/octet-stream',
+          url: f.preview || URL.createObjectURL(f.file),
+          filename: f.file.name
+        }))
+      ])
       setInput('');
+      uploadFileRef.current?.clear();
     }
   };
 
@@ -275,6 +427,10 @@ export default function Page() {
         <div className='flex flex-col gap-6 py-6 max-w-4xl mx-auto px-6'>
           {messages?.map(message => {
             const isHighlighted = highlightMessageId === message.id;
+            // 提取文件类型的 parts
+            const fileParts = message.parts?.filter(part => part.type === 'file') || [];
+            const textParts = message.parts?.filter(part => part.type === 'text') || [];
+            
             return (
               <div
                 key={message.id}
@@ -287,13 +443,57 @@ export default function Page() {
                     <GPTIcon size={28} />
                   </div>
                 )}
-                <div className={`flex-1 max-w-[80%] ${message?.role === 'assistant' ? '' : 'flex justify-end'}`}>
+                <div className={`flex-1 max-w-[80%] ${message?.role === 'assistant' ? '' : 'flex flex-col items-end'}`}>
+                  {/* 文件缩略图列表 - 显示在消息内容上方 */}
+                  {fileParts.length > 0 && (
+                    <div className={`mb-2 flex flex-wrap gap-2 ${message?.role === 'assistant' ? '' : 'justify-end'}`}>
+                      {fileParts.map((part, index) => {
+                        if (part.type !== 'file') return null;
+                        const isImage = part.mediaType?.startsWith('image/');
+                        
+                        return (
+                          <div
+                            key={index}
+                            className="relative group flex items-center bg-gray-100 rounded-lg border border-gray-200 p-1.5"
+                          >
+                            {/* 图片预览 */}
+                            {isImage && part.url ? (
+                              <div className="w-10 h-10 rounded overflow-hidden flex-shrink-0">
+                                <img
+                                  src={part.url}
+                                  alt={part.filename || 'Image'}
+                                  className="w-full h-full object-cover"
+                                />
+                              </div>
+                            ) : (
+                              <div className="w-10 h-10 rounded bg-gray-200 flex items-center justify-center flex-shrink-0 text-gray-500">
+                                {getFileIcon(part.mediaType || '')}
+                              </div>
+                            )}
+                            {/* 文件信息 */}
+                            <div className="flex-1 px-2 min-w-0">
+                              <p className="text-xs font-medium text-gray-700 truncate max-w-[120px]">
+                                {part.filename || '文件'}
+                              </p>
+                              {part.mediaType && (
+                                <p className="text-xs text-gray-500">
+                                  {part.mediaType.split('/')[1]?.toUpperCase() || 'FILE'}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                  
+                  {/* 消息文本内容 */}
                   <div className={`inline-block px-4 py-3 rounded-2xl ${message?.role === 'assistant'
-                      ? 'bg-gray-100 text-gray-900'
-                      : 'bg-blue-600 text-white'
+                    ? 'bg-gray-100 text-gray-900'
+                    : 'bg-blue-600 text-white'
                     }`}>
                     <div className="whitespace-pre-wrap break-words">
-                      {message.parts?.map((part, index) =>
+                      {textParts.map((part, index) =>
                         part.type === 'text' && 'text' in part ? (
                           <span key={index}>
                             {searchQuery && isHighlighted

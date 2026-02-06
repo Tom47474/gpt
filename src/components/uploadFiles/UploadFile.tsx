@@ -16,6 +16,7 @@ interface UploadFileProps {
 
 export interface UploadFileHandle {
     handleFileSelect: (files: FileList | null) => void;
+    clear: () => void;
 }
 
 const UploadFile = forwardRef<UploadFileHandle, UploadFileProps>(({
@@ -25,6 +26,18 @@ const UploadFile = forwardRef<UploadFileHandle, UploadFileProps>(({
 }, ref) => {
     const [selectedFiles, setSelectedFiles] = useState<FileItem[]>([]);
     const [filesLimitMessage, setFilesLimitMessage] = useState<string>('');
+
+    const clear = () => {
+        selectedFiles.forEach(fileItem => {
+            if (fileItem.preview) {
+                URL.revokeObjectURL(fileItem.preview);
+            }
+        });
+        setSelectedFiles([]);
+        if (onFilesChange) {
+            onFilesChange([])
+        }
+    }
 
     const handleFileSelect = (files: FileList | null) => {
         if (!files || files.length === 0) return;
@@ -92,7 +105,8 @@ const UploadFile = forwardRef<UploadFileHandle, UploadFileProps>(({
 
     // 暴露 handleFileSelect 方法给父组件
     useImperativeHandle(ref, () => ({
-        handleFileSelect
+        handleFileSelect,
+        clear
     }));
 
     useEffect(() => {
@@ -103,6 +117,12 @@ const UploadFile = forwardRef<UploadFileHandle, UploadFileProps>(({
         }
     }, [selectedFiles.length, maxFilesCount])
 
+    useEffect(() => {
+        if (onFilesChange) {
+            onFilesChange(selectedFiles);
+        }
+    }, [selectedFiles, onFilesChange])
+
     const handleRemoveFile = (id: string) => {
         setSelectedFiles((prev: FileItem[]) => {
             const fileToRemove = prev.find(item => item.id === id);
@@ -111,9 +131,6 @@ const UploadFile = forwardRef<UploadFileHandle, UploadFileProps>(({
             }
             const updatedFiles = prev.filter(item => item.id !== id);
 
-            if (onFilesChange) {
-                onFilesChange(updatedFiles);
-            }
             return updatedFiles;
         })
     }
