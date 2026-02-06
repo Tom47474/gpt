@@ -5,6 +5,8 @@ import { writeFile, mkdir } from 'fs/promises';
 import { join } from 'path';
 import { existsSync } from 'fs';
 
+const bucketSDK = require('@/lib/bucketSDK')
+
 export async function POST(req: Request) {
     try {
         // 1. 验证用户身份
@@ -43,57 +45,59 @@ export async function POST(req: Request) {
             );
         }
 
+        const SecretId = process.env.COS_SECRET_ID;
+        const SecretKey = process.env.COS_SECRET_KEY;
+        const Bucket = process.env.COS_BUCKET;
+        const Region = process.env.COS_REGION;
+        if (!SecretId || !SecretKey || !Bucket || !Region) {
+            console.error('Missing COS env');
+            return NextResponse.json({ error: 'Server COS config missing' }, { status: 500 });
+        }
+
         // 5. 生成唯一文件名（用户ID + 时间戳 + 扩展名）
         const fileExtension = image.name.split('.').pop() || 'jpg';
-        const fileName = `${user.id}-${Date.now()}.${fileExtension}`;
+        const objectKey = `avatars/${user.id}-${Date.now()}.${fileExtension}`;
         
-        // 6. 设置保存路径（保存到 public/avatars 目录）
-        // 在 standalone 模式下，process.cwd() 应该是 .next/standalone 目录
-        // PM2 的 cwd 设置为 $DEPLOY_ROOT/current/.next/standalone
-        const avatarsDir = join(process.cwd(), 'public', 'avatars');
-
-        // 7. 如果目录不存在，创建目录
-        if (!existsSync(avatarsDir)) {
-            await mkdir(avatarsDir, { recursive: true });
-        }
-
-        // 8. 将文件保存到服务器
-        const filePath = join(avatarsDir, fileName);
         const bytes = await image.arrayBuffer();
         const buffer = Buffer.from(bytes);
-        await writeFile(filePath, buffer);
-        
-        // 添加调试日志
-        console.log('Avatar uploaded:', {
-            fileName,
-            cwd: process.cwd(),
-            avatarsDir,
-            filePath,
-            fileSize: buffer.length,
-            exists: existsSync(filePath)
+        const contentType = image.type || 'image/jpeg';
+        const contentLength = buffer.length;
+
+        const authorization = bucketSDK.getAuth({
+            SecretId,
+            SecretKey,
+            Bucket,
+            Region,
+            Key: objectKey,
+            method: 'put',
+            Headers: {
+                'Content-Type': contentType,
+                'Content-Length': contentLength,
+            }
         });
 
-        // 9. 生成文件的访问 URL（通过 API 路由访问）
-        const imageUrl = `/api/avatars/${fileName}`;
-
-        // 10. 更新数据库中的 imageUrl
-        const updatedUser = await updateUserImageUrl(user.id, imageUrl);
+        const cosPutUrl = `https://${Bucket}.cos.${Region}.myqcloud.com/${encodeURIComponent(objectKey).replace(/%2F/g, '/')}`;
         
+        const putRes = await fetch(cosPutUrl, {
+            method: 'PUT',
+            headers: {
+                Authorization: authorization,
+                'Content-Type': contentType,
+                'Content-Length': String(contentLength),
+            },
+            body: buffer,
+        })
+        if (!putRes.ok) {
+            const errText = await putRes.text();
+            console.error('COS upload failed:', putRes.status, errText);
+            return NextResponse.json({ error: 'Failed to upload to COS' }, { status: 500 });
+        }
+        const imageUrl = `https://${Bucket}.cos.${Region}.myqcloud.com/${objectKey}`;
+        const updatedUser = await updateUserImageUrl(user.id, imageUrl);
         if (!updatedUser) {
-            // 如果数据库更新失败，删除已保存的文件
-            const fs = await import('fs/promises');
-            try {
-                await fs.unlink(filePath);
-            } catch (err) {
-                console.error('Failed to delete file after DB update failure:', err);
-            }
-            return NextResponse.json(
-                { error: 'Failed to update database' },
-                { status: 500 }
-            );
+            return NextResponse.json({ error: 'Failed to update database' }, { status: 500 });
         }
 
-        // 11. 返回成功响应
         return NextResponse.json({ imageUrl });
     } catch (error) {
         console.error('Error uploading avatar:', error);
