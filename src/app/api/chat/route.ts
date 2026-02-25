@@ -31,7 +31,7 @@ export async function POST(req: Request) {
     const result = streamText({
         model: deepseek(model),
         system: 'You are a helpful assistant.',
-        messages: convertToModelMessages(messages),
+        messages: await convertToModelMessages(messages),
         onFinish: async (res) => {
             await createMessage(chatId, res.text, 'assistant'); // 存储AI的回复消息
         }
