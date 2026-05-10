@@ -20,6 +20,7 @@ import UploadMenu from "@/components/uploadFiles/UploadMenu";
 
 
 const MODEL_OPTIONS: SelectOption[] = [
+  { key: "qwen3.5-omni-plus-2026-03-15", label: "qwen3.5-omni-plus" },
   { key: "kimi-k2-thinking", label: "Kimi-K2-Thinking(Multi-Modal)" },
   { key: "qwen3-omni-flash", label: "Qwen3-Omni-Flash" },
   { key: "qwen-omni-turbo", label: "Qwen-Omni-Turbo(Multi-Modal)" },
@@ -30,7 +31,7 @@ export default function Home() {
   const { t } = useTranslation('common')
 
   const [input, setInput] = useState("");
-  const [model, setModel] = useState("kimi-k2-thinking")
+  const [model, setModel] = useState("qwen3.5-omni-plus-2026-03-15")
   const [authModalOpen, setAuthModalOpen] = useState(false)
   const [selectedFiles, setSelectedFiles] = useState<FileItem[]>([])
   const uploadFileRef = useRef<UploadFileHandle>(null)

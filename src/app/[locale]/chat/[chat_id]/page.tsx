@@ -19,6 +19,7 @@ import SelectComponent, { SelectOption } from "@/components/Select";
 import UploadMenu from '@/components/uploadFiles/UploadMenu';
 import UploadFile, { FileItem, UploadFileHandle } from '@/components/uploadFiles/UploadFile';
 import { send } from 'process';
+import Markdown from '@/components/Markdown';
 
 
 export default function Page() {
@@ -103,7 +104,7 @@ export default function Page() {
     enabled: !!chat?.data?.chat?.id
   })
 
-  const [model, setModel] = useState("kimi-k2-thinking")
+  const [model, setModel] = useState("qwen3.5-omni-plus-2026-03-15")
 
   useEffect(() => {
     if(chat?.data?.chat?.model) {
@@ -114,6 +115,7 @@ export default function Page() {
   }, [chat?.data?.chat?.model])
 
   const MODEL_OPTIONS: SelectOption[] = [
+    { key: "qwen3.5-omni-plus-2026-03-15", label: "qwen3.5-omni-plus" },
     { key: "kimi-k2-thinking", label: "Kimi-K2-Thinking(Multi-Modal)" },
     { key: "qwen3-omni-flash", label: "Qwen3-Omni-Flash" },
     { key: "qwen-omni-turbo", label: "Qwen-Omni-Turbo(Multi-Modal)" },
@@ -496,12 +498,18 @@ export default function Page() {
                       {textParts.map((part, index) =>
                         part.type === 'text' && 'text' in part ? (
                           <span key={index}>
-                            {searchQuery && isHighlighted
-                              ? <HighlightedText
+                            {message?.role === 'assistant' ? (
+                              // AI 消息使用 Markdown 渲染
+                              <Markdown content={part.text} />
+                            ) : searchQuery && isHighlighted ? (
+                              // 用户消息且需要高亮时
+                              <HighlightedText
                                 text={part.text}
                                 query={searchQuery} />
-                              : (part.text)
-                            }
+                            ) : (
+                              // 普通文本显示
+                              part.text
+                            )}
                           </span>
                         ) : null,
                       )}
